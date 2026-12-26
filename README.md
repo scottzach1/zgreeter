@@ -36,7 +36,8 @@ minutes, even if the screen stays black. One wrong password should turn the box 
 them and locks the account for ten minutes, also for sudo and the lock screen. F1 and
 F2 do nothing.
 
-**Then use it,** in `/etc/greetd/config.toml`, from the next start or logout:
+**Then use it,** in `/etc/greetd/config.toml`, from the next restart. Logging out is not enough,
+as greetd reads its config only once:
 
 ```toml
 [default_session]
