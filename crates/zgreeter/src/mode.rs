@@ -12,7 +12,8 @@ use zgreeter_core::config::Mode;
 
 use crate::window::App;
 
-/// What the compositor has said about its screens. It asks once, for the first list.
+/// What the compositor has said about its screens. Each gets its mode when it appears, as one
+/// that was switched off comes back with the mode that it prefers.
 #[derive(Default)]
 pub struct Screens {
     wanted: Option<Mode>,
@@ -23,6 +24,8 @@ pub struct Screens {
 struct Head {
     head: ZwlrOutputHeadV1,
     enabled: bool,
+    /// Asked for its mode already. If that fails, asking again would not help.
+    tried: bool,
     is_virtual: bool,
     current: Option<ZwlrOutputModeV1>,
     modes: Vec<ScreenMode>,
@@ -58,16 +61,12 @@ impl Screens {
     }
 
     fn apply(&mut self, manager: &ZwlrOutputManagerV1, serial: u32, queue: &QueueHandle<App>) {
-        let Some(wanted) = self.wanted.take() else {
+        let Some(wanted) = self.wanted else {
             return;
         };
         let mut changes = Vec::new();
-        for (index, head) in self
-            .heads
-            .iter()
-            .enumerate()
-            .filter(|(_, head)| head.enabled)
-        {
+        let new = |head: &Head| head.enabled && !head.tried;
+        for (index, head) in self.heads.iter().enumerate().filter(|(_, head)| new(head)) {
             let modes: Vec<_> = head
                 .modes
                 .iter()
@@ -104,6 +103,9 @@ impl Screens {
             }
         }
         configuration.apply();
+        for head in self.heads.iter_mut().filter(|head| head.enabled) {
+            head.tried = true;
+        }
     }
 }
 
@@ -120,6 +122,7 @@ impl Dispatch<ZwlrOutputManagerV1, ()> for App {
             zwlr_output_manager_v1::Event::Head { head } => app.screens.heads.push(Head {
                 head,
                 enabled: false,
+                tried: false,
                 is_virtual: false,
                 current: None,
                 modes: Vec::new(),
@@ -199,6 +202,11 @@ impl Dispatch<ZwlrOutputModeV1, ()> for App {
                 known.size = (number(width), number(height));
             }
             zwlr_output_mode_v1::Event::Refresh { refresh } => known.rate = number(refresh),
+            zwlr_output_mode_v1::Event::Finished => {
+                for head in &mut app.screens.heads {
+                    head.modes.retain(|known| known.mode != *mode);
+                }
+            }
             _ => {}
         }
     }
@@ -215,6 +223,12 @@ impl Dispatch<ZwlrOutputConfigurationV1, ()> for App {
     ) {
         match event {
             zwlr_output_configuration_v1::Event::Succeeded => app.screens.settled = true,
+            // Something else changed first, and a new list follows.
+            zwlr_output_configuration_v1::Event::Cancelled => {
+                for head in &mut app.screens.heads {
+                    head.tried = false;
+                }
+            }
             _ => app
                 .screens
                 .give_up("the compositor refused the configured one"),
