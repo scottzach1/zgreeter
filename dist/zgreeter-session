@@ -1,7 +1,8 @@
 #!/bin/sh
 # greetd starts this as the user greeter. It shows zgreeter, and tuigreet if that fails.
 #
-# cage returns the exit code of zgreeter, which is 0 only when a session is about to start.
+# cage returns the exit code of zgreeter, which is 0 when a session is about to start, or
+# a trial is over.
 # cage returns 0 as well when it is told to end, but then greetd is ending too.
 # -s keeps Ctrl+Alt+F2 working. The output goes to the journal: journalctl -t zgreeter
 #

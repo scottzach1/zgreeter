@@ -78,8 +78,7 @@ impl Scene {
     #[must_use]
     pub fn key_at(&self, (x, y): (f64, f64), view: &View) -> Option<Key> {
         let (x, y) = (x as f32, y as f32);
-        let rect = self.user_rect();
-        if rect.contains(x, y) {
+        if self.name_rect(view).is_some_and(|rect| rect.contains(x, y)) {
             return Some(Key::OtherUser);
         }
         let mut keys = self.bottom_line(view).into_iter();
@@ -146,34 +145,34 @@ impl Scene {
         }
     }
 
-    /// The picture and the name.
-    fn user_rect(&self) -> Rect {
-        let size = (layout::PICTURE, layout::PICTURE);
-        let picture = centred(&self.background, size, layout::PICTURE_UP);
-        Rect {
-            height: layout::PICTURE_UP - layout::NAME_UP
-                + layout::PICTURE / 2.0
-                + layout::NAME_POINTS,
-            ..picture
-        }
+    /// Without the picture, which is large and easily clicked by accident.
+    fn name_rect(&self, view: &View) -> Option<Rect> {
+        let font = self.font().0?;
+        let width = font.width(layout::NAME_POINTS, view.user);
+        let (height, _) = font.line(layout::NAME_POINTS);
+        let rect = centred(&self.background, (width, height), layout::NAME_UP);
+        Some(rect.grown(layout::CLICK_MARGIN))
     }
 
     /// What the bottom of the screen says, where, and which key it stands for.
     fn bottom_line(&self, view: &View) -> Vec<(Rect, &'static str, Key)> {
-        let texts = match view.power {
-            None => vec![
-                ("F1  Restart", Key::Power(Power::Restart)),
-                ("F2  Shut down", Key::Power(Power::ShutDown)),
-                ("F3  Text login", Key::Power(Power::TextLogin)),
-                ("F4  Other user", Key::OtherUser),
-            ],
+        let (up, texts) = match view.power {
+            None => (
+                layout::POWER_BOTTOM,
+                vec![
+                    ("F1  Restart", Key::Power(Power::Restart)),
+                    ("F2  Shut down", Key::Power(Power::ShutDown)),
+                    ("F3  Text login", Key::Power(Power::TextLogin)),
+                    ("F4  Other user", Key::OtherUser),
+                ],
+            ),
             Some(power) => {
                 let text = match power {
                     Power::Restart => "Press F1 or click again to restart",
                     Power::ShutDown => "Press F2 or click again to shut down",
                     Power::TextLogin => "Press F3 or click again for the text login",
                 };
-                vec![(text, Key::Power(power))]
+                (layout::CONFIRM_BOTTOM, vec![(text, Key::Power(power))])
             }
         };
         let Some(font) = self.font().0 else {
@@ -184,7 +183,7 @@ impl Scene {
         let all: f32 = texts.iter().map(|(text, _)| width(text)).sum();
         let gaps = (texts.len() - 1) as f32 * layout::POWER_GAP;
         let mut x = (self.background.width as f32 - all - gaps) / 2.0;
-        let y = self.background.height as f32 - layout::POWER_BOTTOM - height / 2.0;
+        let y = self.background.height as f32 - up - height / 2.0;
         let mut line = Vec::new();
         for (text, key) in texts {
             let width = width(text);

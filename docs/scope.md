@@ -22,7 +22,7 @@ RTX 3080 and an Odyssey G9.
 | Area | What | Milestone |
 |---|---|---|
 | Look | Blurred wallpaper, clock, picture, name, password box | M1 |
-| Other users | F4, or a click on the name, asks for a user name. They get the same session, and a letter instead of the picture | M3 |
+| Other users | F4, or a click on the name, asks for a user name, for half a minute. They get the same session, and a letter instead of the picture | M3 |
 | Mouse | The name and the keys at the bottom can be clicked | M3 |
 | Login | Straight to the password. Wrong ones and messages from PAM are shown, and another try is possible | M2 |
 | Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it | M2 |

@@ -4,12 +4,12 @@
 # FOLDER gets the screenshots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build --quiet --release --locked --bin zgreeter
+cargo build --quiet --release --locked --bin zgreeter --example click
 shots=${1:-$(mktemp -d)}
 mkdir -p "$shots"
 docker build --quiet --tag zgreeter-headless - <dev/headless.Dockerfile >/dev/null
 # Each part has its own container, so they run at the same time.
-parts=(login power locked zgreeter-ABRT zgreeter-KILL cage-SEGV config no-cage no-looks trial text other)
+parts=(login power locked zgreeter-ABRT zgreeter-KILL cage-SEGV config no-cage no-looks trial text other mouse)
 pids=()
 for part in "${parts[@]}"; do
 	# SYS_PTRACE, to look for the password in the memory of zgreeter.

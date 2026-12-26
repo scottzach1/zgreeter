@@ -90,6 +90,7 @@ outline() { [[ $(colour 2560,714) == "$1" ]]; }
 accent=CBA6F7 red=F38BA8 green=A6E3A1
 sessions() { [[ $(wc -l </tmp/session) == "$1" ]]; }
 screen_says() { [[ $(tmux capture-pane -p -t greetd) == *"$1"* ]]; }
+click() { as_greeter target/release/examples/click 5120 1440 "$@"; }
 typed() { as_greeter wtype "$@"; }
 
 start() {
@@ -257,6 +258,40 @@ case $part in
 		typed "$password" -k Return
 		eventually "the usual user cannot log in" sessions 2
 		[[ $(tail -1 /tmp/session) == "me "* ]] || fail "the wrong session: $(cat /tmp/session)"
+		;;
+	# The same with the mouse. The places are those of the texts, from the shots.
+	mouse)
+		start
+		ready
+		# On the picture, and next to the name.
+		click 2560 548
+		click 2700 640
+		shot arrow
+		typed "$password" -k Return
+		eventually "a click beside everything does something" sessions 1
+		touch /tmp/end
+		ready
+		rm /tmp/end
+		for x in 2400 2500; do
+			click $x 1400 2
+			sleep 0.3
+			shot "click-$x"
+			[[ ! -s /tmp/power ]] || fail "a double click was enough"
+			typed -k Escape
+		done
+		click 2500 1400
+		sleep 0.3
+		click 2560 1350
+		eventually "it does not shut down" grep -q poweroff /tmp/power
+		useradd --create-home you
+		echo "you:other" | chpasswd
+		click 2560 640
+		sleep 0.3
+		shot click-name
+		typed you -k Return
+		sleep 0.5
+		typed other -k Return
+		eventually "another user cannot log in" sessions 2
 		;;
 	# tuigreet, because the user wants it.
 	text)

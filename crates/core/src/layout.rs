@@ -33,6 +33,8 @@ pub const MESSAGE_LINES: usize = 3;
 pub const POWER_POINTS: f32 = 10.0;
 /// From the bottom of the screen to the middle of the line.
 pub const POWER_BOTTOM: f32 = 40.0;
+/// The question whether it was meant is higher, so that a double click does not answer it.
+pub const CONFIRM_BOTTOM: f32 = 90.0;
 /// Between two of them.
 pub const POWER_GAP: f32 = 22.0;
 /// How far around a text a click still counts.
@@ -42,7 +44,7 @@ pub const CLICK_MARGIN: f32 = 10.0;
 /// again. From the middle of the screen: half the width, up, and down.
 pub const MIDDLE_AREA: (f32, f32, f32) = (340.0, 360.0, 150.0);
 /// Half the width, and the height from the bottom of the screen.
-pub const POWER_AREA: (f32, f32) = (340.0, 80.0);
+pub const POWER_AREA: (f32, f32) = (340.0, 120.0);
 
 /// hyprlock's defaults for a background with blur.
 pub const CONTRAST: f32 = 0.8917;

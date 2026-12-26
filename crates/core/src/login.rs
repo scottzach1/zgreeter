@@ -16,6 +16,9 @@ const POWER_MILLIS: u64 = 5000;
 const LONGEST_PROMPT: usize = 40;
 /// In letters, as in useradd.
 const LONGEST_NAME: usize = 32;
+/// How long it waits for a name. It is shown, so nobody should find the screen like that and
+/// type a password.
+const NAMING_MILLIS: u64 = 30_000;
 /// How long a trial says that it worked.
 const WORKED_MILLIS: u64 = 3000;
 /// Of what PAM says in one try. More would not fit on the screen.
@@ -58,7 +61,7 @@ enum State {
     /// Failed before anything was asked. Trying again at once could go on forever.
     Stuck,
     /// Waits for the name of another user.
-    Naming,
+    Naming { until: u64 },
     /// Waits until greetd has the command of the session.
     Launching,
     /// A trial, and the password was right.
@@ -126,7 +129,7 @@ impl Login {
             }
             Event::Key(key) => {
                 self.power = None;
-                self.key(key)
+                self.key(key, now)
             }
             Event::CapsLock(on) => {
                 self.caps_lock = on;
@@ -140,6 +143,7 @@ impl Login {
             }
             Event::Tick => match self.state {
                 State::Worked { until } if now >= until => vec![Effect::Finish],
+                State::Naming { until } if now >= until => self.naming(Key::OtherUser, now),
                 _ => vec![],
             },
         }
@@ -148,23 +152,24 @@ impl Login {
     /// When it wants a `Tick`.
     #[must_use]
     pub fn deadline(&self) -> Option<u64> {
-        let worked = match self.state {
-            State::Worked { until } => Some(until),
+        let state = match self.state {
+            State::Worked { until } | State::Naming { until } => Some(until),
             _ => None,
         };
         let power = self.power.map(|(_, until)| until);
-        power.into_iter().chain(worked).min()
+        power.into_iter().chain(state).min()
     }
 
-    fn key(&mut self, key: Key) -> Vec<Effect> {
+    fn key(&mut self, key: Key, now: u64) -> Vec<Effect> {
         match (&self.state, key) {
-            (State::Naming, _) => return self.naming(key),
+            (State::Naming { .. }, _) => return self.naming(key, now),
             (State::Asking { .. } | State::Stuck, Key::OtherUser) => {
                 self.typed.clear();
                 self.name.clear();
                 self.failure = None;
                 self.message = format!("Escape leads back to {}", self.usual_user);
-                self.state = State::Naming;
+                let until = now + NAMING_MILLIS;
+                self.state = State::Naming { until };
                 return vec![];
             }
             (State::Stuck, Key::Enter) => return self.create(),
@@ -196,7 +201,9 @@ impl Login {
         vec![]
     }
 
-    fn naming(&mut self, key: Key) -> Vec<Effect> {
+    fn naming(&mut self, key: Key, now: u64) -> Vec<Effect> {
+        let until = now + NAMING_MILLIS;
+        self.state = State::Naming { until };
         match key {
             Key::Letter(letter) => {
                 let fits = self.name.chars().count() < LONGEST_NAME;
@@ -292,7 +299,7 @@ impl Login {
             (State::Worked { .. }, _) => vec![],
             // greetd only speaks when asked, so these cannot happen.
             (State::Launching, Response::AuthMessage { .. })
-            | (State::Asking { .. } | State::Naming | State::Stuck, _) => vec![],
+            | (State::Asking { .. } | State::Naming { .. } | State::Stuck, _) => vec![],
         }
     }
 
@@ -338,17 +345,17 @@ impl Login {
                 BoxState::Failed,
                 Content::Prompt("Press Enter to try again"),
             ),
-            State::Naming if self.name.is_empty() => {
+            State::Naming { .. } if self.name.is_empty() => {
                 (BoxState::Ready, Content::Prompt("User name"))
             }
-            State::Naming => (BoxState::Ready, Content::Text(&self.name)),
+            State::Naming { .. } => (BoxState::Ready, Content::Text(&self.name)),
             State::Worked { .. } => (BoxState::Checking, Content::Prompt("The login works")),
             // The start, and the moment between a wrong password and the next question.
             _ if self.sent == 0 => (BoxState::Ready, Content::Prompt(failed)),
             _ if self.failure.is_some() => (BoxState::Failed, Content::Prompt(failed)),
             _ => (BoxState::Checking, Content::Dots(self.sent)),
         };
-        let user = if matches!(self.state, State::Naming) {
+        let user = if matches!(self.state, State::Naming { .. }) {
             "Other user"
         } else {
             &self.user
@@ -664,6 +671,18 @@ mod tests {
         }
         assert!(test.login.name.starts_with("abc"));
         assert_eq!(test.login.name.len(), LONGEST_NAME);
+        test.now += NAMING_MILLIS - 1;
+        assert!(test.event(Event::Tick).is_empty());
+        assert!(test.key(Key::Backspace).is_empty());
+        test.now += NAMING_MILLIS - 1;
+        assert!(test.event(Event::Tick).is_empty(), "a key starts it again");
+        test.now += 1;
+        assert_eq!(test.event(Event::Tick), ["cancel"], "back by itself");
+        assert_eq!(test.greetd(Response::Success), ["create me"]);
+        test.greetd(password());
+
+        test.key(Key::OtherUser);
+        test.key(Key::Letter('a'));
         assert!(test.key(Key::Clear).is_empty(), "first it only clears");
         assert_eq!(test.key(Key::Clear), ["cancel"]);
     }

@@ -16,9 +16,9 @@ password.
 | The password in a core dump, or read by another program of the user `greeter` | The process cannot be dumped or traced | #6 |
 | Its length being seen | Accepted. The dots show it, as on the lock screen | |
 | Being locked out | tuigreet, and then a text login on another VT | #7 |
-| Shutting down by accident | Pressed or clicked twice, within five seconds, and not at all in a trial | #8 |
+| Shutting down by accident | Pressed or clicked twice, within five seconds, and not at all in a trial. The second click is at another place, so a double click does nothing | #8 |
 | Logging in as somebody else | F4 only changes the name that greetd gives to PAM. Each user needs their own password. The login before it is cancelled first, and what was typed is cleared | |
-| A password typed as a user name | It is shown, and PAM writes unknown names to the journal, as with any login. Only root and the group `systemd-journal` or `wheel` can read that | |
+| A password typed as a user name | Asking for a name ends after half a minute without a key. Within that, it is shown, and PAM writes unknown names to the journal, as with any login. Only root and the group `systemd-journal` or `wheel` can read that | |
 | Damaged or huge messages from greetd | Limits on size. Control characters are not drawn | #4, #6 |
 | A damaged picture or font | Limits on size, decoders without `unsafe` of our own, and files that only root can write | #3 |
 | Memory errors | No `unsafe` in zgreeter. libxkbcommon and cage are C | #2 |
