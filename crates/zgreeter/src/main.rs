@@ -116,8 +116,7 @@ fn run(trial: bool) -> Result<(), String> {
             return Err("nothing could be shown in time".into());
         }
 
-        let events: Vec<Event> = app.events.drain(..).collect();
-        for event in events {
+        for event in std::mem::take(&mut app.events) {
             greeter.handle(event, &mut greetd)?;
         }
         if let Some(key) = app.keyboard.repeated(now) {
