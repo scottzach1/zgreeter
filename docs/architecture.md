@@ -110,7 +110,8 @@ The buffer is written through its file descriptor and not mapped, which would ne
 | Background | Its default contrast of 0.8917 and brightness of 0.8172, which make it darker than the picture |
 | Blur | hyprlock's, with size 6 in 2 passes, spreads light like a Gaussian blur with a standard deviation of 12 pixels. Three box blurs on a quarter of the size do the same |
 
-Its slight noise and its boost of saturation are left out. The comparison is in #3.
+Its slight noise and its boost of saturation are left out. Next to a capture of the real lock
+screen, scaled to 2000 pixels, the background differs by 0.4 % (root mean square).
 
 ## Dependencies
 
@@ -149,6 +150,7 @@ Checked on 2026-12-27.
 | It gives the command to a shell | `worker` in the same |
 | It exits when the greeter ends without a session | `check_children` in the same |
 | cage returns the exit code of its program | `cleanup_primary_client` in the source of cage 0.3.1 |
+| Drawing takes 0.2 s for the background at 5120×1440, and 4 to 11 ms after that | `cargo run --release --example picture` |
 | cage allows a program to set the mode | The mock-up of ReGreet did, in a headless cage |
 
 ## Risks

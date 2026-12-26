@@ -11,6 +11,7 @@ crates/core/src/          no Wayland, sockets, files, processes or clock
   message.rs              Request and Response, as greetd-ipc(7) has them
   secret.rs               Secret: the password
   login.rs                Login: from events to effects
+  view.rs                 View: all that the drawing code may know
   layout.rs               where everything goes, and hyprlock's numbers
 
 crates/zgreeter/src/
@@ -45,8 +46,8 @@ impl Login {
     fn view(&self) -> View<'_>;
 }
 
-// core::login. All that the scene may know. The length of a secret, but not the secret.
-struct View<'a> { box_state: BoxState, content: Content<'a>, message: &'a str, power: Option<Power> }
+// core::view. The length of a secret, but not the secret.
+struct View<'a> { state: BoxState, content: Content<'a>, message: &'a str, power: Option<Power> }
 enum BoxState { Ready, Checking, Failed }
 enum Content<'a> { Prompt(&'a str), Dots(usize), Text(&'a str) }
 
