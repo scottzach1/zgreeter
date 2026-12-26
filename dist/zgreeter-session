@@ -5,9 +5,10 @@
 # cage returns 0 as well when it is told to end, but then greetd is ending too.
 # -s keeps Ctrl+Alt+F2 working. The output goes to the journal: journalctl -t zgreeter
 #
-# With --trial, the right password only shows a text, and the keys at the bottom do nothing.
+# With --trial, the right password only shows a text, and then the trial is over. After one in
+# tuigreet it waits, as greetd would start all of this again.
 session='river -no-xwayland'
-[ "${1-}" != --trial ] || session="sh -c 'echo The login works.; sleep 10'"
+[ "${1-}" != --trial ] || session="sh -c 'echo The text login works. Your session comes back soon.; sleep 120'"
 
 /usr/bin/systemd-cat -t zgreeter /usr/bin/cage -s -- /usr/local/bin/zgreeter "$@" && exit
 

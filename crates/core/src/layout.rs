@@ -21,6 +21,8 @@ pub const DOT_GAP: f32 = 2.0;
 /// Between the name and the clock, so the clock is higher than on the lock screen.
 pub const PICTURE: f32 = 128.0;
 pub const PICTURE_UP: f32 = 172.0;
+/// Of the letter that other users have instead.
+pub const LETTER_POINTS: f32 = 48.0;
 
 pub const MESSAGE_POINTS: f32 = 12.0;
 /// Below the box, to the top of the first line.
@@ -31,6 +33,10 @@ pub const MESSAGE_LINES: usize = 3;
 pub const POWER_POINTS: f32 = 10.0;
 /// From the bottom of the screen to the middle of the line.
 pub const POWER_BOTTOM: f32 = 40.0;
+/// Between two of them.
+pub const POWER_GAP: f32 = 22.0;
+/// How far around a text a click still counts.
+pub const CLICK_MARGIN: f32 = 10.0;
 
 /// All that ever changes is in here, and below in `POWER_AREA`, so nothing else is drawn
 /// again. From the middle of the screen: half the width, up, and down.

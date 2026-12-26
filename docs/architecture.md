@@ -164,7 +164,9 @@ Checked on 2026-12-27.
 | F1 restarts, F2 shuts down, F3 leads to tuigreet, which logs in | Virtual machine |
 | tuigreet appears on VT 1 after a crash of zgreeter or cage, a mistake in the config, and without cage | Virtual machine |
 | The trial runs next to a session, which stays as it is. From a terminal it needs `systemd-run`, as logind gives no seat to a process that is in a session already | Virtual machine |
-| The trial ends by itself, and leads back to the session, also when cage hangs | Virtual machine, with cage stopped by a signal |
+| The trial leads back to the session after the right password or by itself, also when cage hangs | Virtual machine, with cage stopped by a signal |
+| cage runs with the RTX 3080, and lists 5120×1440 at 120 Hz for the G9 | The trial on the real computer, where a login worked |
+| The mouse can click everything at the bottom, and the name | Virtual machine |
 | The power button shuts down when cage hangs | The same, within five seconds |
 | The password is gone from memory once it is sent | The headless test finds it while it is typed, and not while greetd is stopped before the answer |
 
@@ -172,6 +174,6 @@ Checked on 2026-12-27.
 
 | Risk | Response |
 |---|---|
-| cage has trouble with NVIDIA | tuigreet, and a test before it becomes the default |
+| cage has trouble with NVIDIA, after an update of either | tuigreet |
 | The mode change makes the screen black for a moment | Expected, as with `monitor.sh`. Nothing is drawn before it is done |
 | hyprlock changes its look | Compare again. The numbers are in one file |

@@ -1,6 +1,7 @@
 #!/bin/sh
-# Shows zgreeter on VT 3 for two minutes, next to a running session and without changing the
-# real login. Then it comes back, even if cage hangs. Run it as root.
+# Shows zgreeter on VT 3, next to a running session and without changing the real login. It
+# comes back after the right password, or after two minutes, even if cage hangs. Run it as root,
+# from your session. Otherwise it also restarts a login screen that is waiting on VT 1.
 #
 # systemd-run starts greetd outside of the session, as logind gives it no screen otherwise.
 set -eu

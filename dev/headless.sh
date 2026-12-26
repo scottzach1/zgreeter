@@ -9,7 +9,7 @@ shots=${1:-$(mktemp -d)}
 mkdir -p "$shots"
 docker build --quiet --tag zgreeter-headless - <dev/headless.Dockerfile >/dev/null
 # Each part has its own container, so they run at the same time.
-parts=(login power locked zgreeter-ABRT zgreeter-KILL cage-SEGV config no-cage no-looks trial text)
+parts=(login power locked zgreeter-ABRT zgreeter-KILL cage-SEGV config no-cage no-looks trial text other)
 pids=()
 for part in "${parts[@]}"; do
 	# SYS_PTRACE, to look for the password in the memory of zgreeter.

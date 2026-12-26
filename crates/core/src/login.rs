@@ -14,6 +14,10 @@ use crate::{
 const POWER_MILLIS: u64 = 5000;
 /// In letters. More would not fit into the box.
 const LONGEST_PROMPT: usize = 40;
+/// In letters, as in useradd.
+const LONGEST_NAME: usize = 32;
+/// How long a trial says that it worked.
+const WORKED_MILLIS: u64 = 3000;
 /// Of what PAM says in one try. More would not fit on the screen.
 const LONGEST_MESSAGE: usize = 1000;
 
@@ -23,6 +27,8 @@ pub enum Key {
     Backspace,
     Clear,
     Enter,
+    /// Asks for the name of another user, or goes back to the usual one.
+    OtherUser,
     Power(Power),
 }
 
@@ -37,7 +43,7 @@ pub enum Event {
 
 pub enum Effect {
     Send(Request),
-    /// The session starts once zgreeter is gone.
+    /// The session starts once zgreeter is gone. In a trial, there is none.
     Finish,
     Power(Power),
 }
@@ -51,12 +57,21 @@ enum State {
     Asking { secret: bool, prompt: String },
     /// Failed before anything was asked. Trying again at once could go on forever.
     Stuck,
+    /// Waits for the name of another user.
+    Naming,
     /// Waits until greetd has the command of the session.
     Launching,
+    /// A trial, and the password was right.
+    Worked { until: u64 },
 }
 
 pub struct Login {
+    /// From the config.
+    usual_user: String,
     user: String,
+    /// Another user, while it is typed.
+    name: String,
+    trial: bool,
     command: String,
     environment: Vec<String>,
     state: State,
@@ -74,11 +89,14 @@ pub struct Login {
 
 impl Login {
     /// The first request is to cancel, because a greeter that crashed can have left a login
-    /// behind.
+    /// behind. A trial never starts a session.
     #[must_use]
-    pub fn new(config: &Config) -> (Self, Vec<Effect>) {
+    pub fn new(config: &Config, trial: bool) -> (Self, Vec<Effect>) {
         let login = Self {
+            usual_user: config.user.clone(),
             user: config.user.clone(),
+            name: String::new(),
+            trial,
             command: config.session.clone(),
             environment: config.environment.clone(),
             state: State::Cancelling,
@@ -114,28 +132,43 @@ impl Login {
                 self.caps_lock = on;
                 vec![]
             }
-            Event::Response(response) => self.response(response),
+            Event::Response(response) => self.response(response, now),
             Event::PowerFailed => {
                 self.message.clear();
                 self.say("That did not work. See the journal.");
                 vec![]
             }
-            Event::Tick => vec![],
+            Event::Tick => match self.state {
+                State::Worked { until } if now >= until => vec![Effect::Finish],
+                _ => vec![],
+            },
         }
     }
 
     /// When it wants a `Tick`.
     #[must_use]
     pub fn deadline(&self) -> Option<u64> {
-        self.power.map(|(_, until)| until)
+        let worked = match self.state {
+            State::Worked { until } => Some(until),
+            _ => None,
+        };
+        let power = self.power.map(|(_, until)| until);
+        power.into_iter().chain(worked).min()
     }
 
     fn key(&mut self, key: Key) -> Vec<Effect> {
-        if matches!(self.state, State::Stuck) {
-            return match key {
-                Key::Enter => self.create(),
-                _ => vec![],
-            };
+        match (&self.state, key) {
+            (State::Naming, _) => return self.naming(key),
+            (State::Asking { .. } | State::Stuck, Key::OtherUser) => {
+                self.typed.clear();
+                self.name.clear();
+                self.failure = None;
+                self.message = format!("Escape leads back to {}", self.usual_user);
+                self.state = State::Naming;
+                return vec![];
+            }
+            (State::Stuck, Key::Enter) => return self.create(),
+            _ => {}
         }
         let State::Asking { secret, prompt } = &self.state else {
             return vec![];
@@ -158,12 +191,42 @@ impl Login {
                 let answer = std::mem::take(&mut self.typed);
                 return vec![Effect::Send(Request::Answer(Some(answer)))];
             }
-            Key::Power(_) => {}
+            Key::OtherUser | Key::Power(_) => {}
         }
         vec![]
     }
 
-    fn response(&mut self, response: Response) -> Vec<Effect> {
+    fn naming(&mut self, key: Key) -> Vec<Effect> {
+        match key {
+            Key::Letter(letter) => {
+                let fits = self.name.chars().count() < LONGEST_NAME;
+                if fits && layout::is_plain(letter) && !letter.is_whitespace() {
+                    self.name.push(letter);
+                }
+                return vec![];
+            }
+            Key::Backspace => {
+                self.name.pop();
+                return vec![];
+            }
+            Key::Clear if !self.name.is_empty() => {
+                self.name.clear();
+                return vec![];
+            }
+            Key::Enter if !self.name.is_empty() => self.user = std::mem::take(&mut self.name),
+            Key::Enter | Key::Clear | Key::OtherUser => self.user.clone_from(&self.usual_user),
+            Key::Power(_) => return vec![],
+        }
+        // greetd still has the login of the user before.
+        self.name.clear();
+        self.message.clear();
+        self.sent = 0;
+        self.answered = true;
+        self.state = State::Cancelling;
+        vec![Effect::Send(Request::CancelSession)]
+    }
+
+    fn response(&mut self, response: Response, now: u64) -> Vec<Effect> {
         match (&self.state, response) {
             // greetd forgets the login even if it reports an error here.
             (State::Cancelling, _) => {
@@ -172,6 +235,11 @@ impl Login {
                 }
                 self.state = State::Stuck;
                 vec![]
+            }
+            (State::Checking, Response::Success) if self.trial => {
+                let until = now + WORKED_MILLIS;
+                self.state = State::Worked { until };
+                vec![Effect::Send(Request::CancelSession)]
             }
             (State::Checking, Response::Success) => {
                 self.state = State::Launching;
@@ -220,9 +288,11 @@ impl Login {
                 vec![Effect::Send(Request::CancelSession)]
             }
             (State::Launching, Response::Success) => vec![Effect::Finish],
+            // It only agrees that the login is cancelled.
+            (State::Worked { .. }, _) => vec![],
             // greetd only speaks when asked, so these cannot happen.
             (State::Launching, Response::AuthMessage { .. })
-            | (State::Asking { .. } | State::Stuck, _) => vec![],
+            | (State::Asking { .. } | State::Naming | State::Stuck, _) => vec![],
         }
     }
 
@@ -268,12 +338,24 @@ impl Login {
                 BoxState::Failed,
                 Content::Prompt("Press Enter to try again"),
             ),
+            State::Naming if self.name.is_empty() => {
+                (BoxState::Ready, Content::Prompt("User name"))
+            }
+            State::Naming => (BoxState::Ready, Content::Text(&self.name)),
+            State::Worked { .. } => (BoxState::Checking, Content::Prompt("The login works")),
             // The start, and the moment between a wrong password and the next question.
             _ if self.sent == 0 => (BoxState::Ready, Content::Prompt(failed)),
             _ if self.failure.is_some() => (BoxState::Failed, Content::Prompt(failed)),
             _ => (BoxState::Checking, Content::Dots(self.sent)),
         };
+        let user = if matches!(self.state, State::Naming) {
+            "Other user"
+        } else {
+            &self.user
+        };
         View {
+            user,
+            has_picture: user == self.usual_user,
             state: if self.failure.is_some() {
                 BoxState::Failed
             } else {
@@ -334,9 +416,15 @@ mod tests {
     impl Test {
         fn new() -> Self {
             let config = Config::parse("user = \"me\"\nsession = \"sway\"").unwrap();
-            let (login, effects) = Login::new(&config);
+            let (login, effects) = Login::new(&config, false);
             assert_eq!(names(&effects), ["cancel"]);
             Self { login, now: 0 }
+        }
+
+        /// Types the name of another user.
+        fn other(&mut self, name: &str) -> Vec<String> {
+            assert!(self.key(Key::OtherUser).is_empty());
+            self.typed(name)
         }
 
         /// Asked for the password.
@@ -526,6 +614,74 @@ mod tests {
         assert_eq!(test.login.view().power, None);
         assert!(test.key(shut_down).is_empty(), "too late");
         assert_eq!(test.key(shut_down), ["ShutDown"]);
+    }
+
+    #[test]
+    fn another_user_can_log_in() {
+        let mut test = Test::asking();
+        test.key(Key::Letter('x'));
+        assert_eq!(test.other("you"), ["cancel"]);
+        assert!(test.login.typed.is_empty(), "nothing of the first password");
+        assert_eq!(test.greetd(Response::Success), ["create you"]);
+        test.greetd(password());
+        let view = test.login.view();
+        assert_eq!((view.user, view.has_picture), ("you", false));
+        assert_eq!(view.content, Content::Prompt("Password..."));
+
+        // A wrong password stays with this user.
+        test.typed("a");
+        test.greetd(error(ErrorType::AuthError));
+        assert_eq!(test.greetd(Response::Success), ["create you"]);
+        test.greetd(password());
+
+        // Nothing typed, Escape and F4 lead back.
+        for key in [Key::Enter, Key::Clear, Key::OtherUser] {
+            test.key(Key::OtherUser);
+            assert_eq!(test.login.view().user, "Other user");
+            assert_eq!(test.key(key), ["cancel"]);
+            assert_eq!(test.greetd(Response::Success), ["create me"]);
+            test.greetd(password());
+            assert!(test.login.view().has_picture);
+        }
+    }
+
+    #[test]
+    fn another_user_only_while_it_asks() {
+        let mut test = Test::asking();
+        test.typed("a");
+        assert!(test.key(Key::OtherUser).is_empty());
+        assert_eq!(test.login.view().user, "me");
+        test.greetd(error(ErrorType::AuthError));
+        test.greetd(Response::Success);
+        test.greetd(error(ErrorType::AuthError));
+        test.greetd(Response::Success);
+        assert_eq!(test.other("you"), ["cancel"], "also when it is stuck");
+
+        let mut test = Test::asking();
+        test.key(Key::OtherUser);
+        for letter in "a b\u{202e}".chars().chain(['c'; 100]) {
+            test.key(Key::Letter(letter));
+        }
+        assert!(test.login.name.starts_with("abc"));
+        assert_eq!(test.login.name.len(), LONGEST_NAME);
+        assert!(test.key(Key::Clear).is_empty(), "first it only clears");
+        assert_eq!(test.key(Key::Clear), ["cancel"]);
+    }
+
+    #[test]
+    fn a_trial_starts_nothing_and_ends() {
+        let mut test = Test::asking();
+        test.login.trial = true;
+        test.typed("a");
+        assert_eq!(test.greetd(Response::Success), ["cancel"]);
+        assert!(test.greetd(Response::Success).is_empty());
+        assert_eq!(
+            test.login.view().content,
+            Content::Prompt("The login works")
+        );
+        assert!(test.event(Event::Tick).is_empty(), "too early to read it");
+        test.now = test.login.deadline().unwrap();
+        assert_eq!(test.event(Event::Tick), ["finish"]);
     }
 
     #[test]

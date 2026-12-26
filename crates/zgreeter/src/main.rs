@@ -24,13 +24,11 @@ use zgreeter::{
 };
 use zgreeter_core::{
     config::Config,
-    login::{Effect, Event, Login},
+    login::{Effect, Event, Key, Login},
     view::Power,
 };
 
 const CONFIG: &str = "/etc/greetd/zgreeter.toml";
-/// greetd gives it to a shell, with the terminal as its output.
-const TRIAL_SESSION: &str = "sh -c 'echo The login works.; sleep 10'";
 /// How long the screen may take to change its mode.
 const MODE_PATIENCE: Duration = Duration::from_secs(3);
 /// How long until something has to be on the screen. After that, tuigreet is better.
@@ -56,8 +54,8 @@ fn main() -> ExitCode {
     }
 }
 
-/// Ends without an error only once greetd has a session to start.
-/// In a trial, the right password only shows a text, and the keys at the bottom do nothing.
+/// Ends without an error only once greetd has a session to start, or a trial is over.
+/// In a trial, the right password only shows a text, and nothing restarts.
 fn run(trial: bool) -> Result<(), String> {
     // A crash must not write the password to a file, and nothing else that runs as this user
     // may look into this process.
@@ -69,12 +67,9 @@ fn run(trial: bool) -> Result<(), String> {
     setrlimit(Resource::Core, none).map_err(|error| error.to_string())?;
 
     let text = std::fs::read_to_string(CONFIG).map_err(|error| format!("{CONFIG}: {error}"))?;
-    let mut config = Config::parse(&text).map_err(|error| format!("{CONFIG}: {error}"))?;
-    if trial {
-        config.session = TRIAL_SESSION.into();
-    }
+    let config = Config::parse(&text).map_err(|error| format!("{CONFIG}: {error}"))?;
     let mut greetd = Greetd::connect()?;
-    let (login, effects) = Login::new(&config);
+    let (login, effects) = Login::new(&config, trial);
     let mut greeter = Greeter {
         login,
         start: Instant::now(),
@@ -93,6 +88,8 @@ fn run(trial: bool) -> Result<(), String> {
     // The time on the screen, or none if something else has changed too.
     let mut shown: Option<String> = None;
     let mut visible = false;
+    // What the mouse is over.
+    let mut hover: Option<Key> = None;
 
     while !greeter.finished {
         queue
@@ -122,6 +119,19 @@ fn run(trial: bool) -> Result<(), String> {
         if let Some(key) = app.keyboard.repeated(now) {
             greeter.handle(Event::Key(key), &mut greetd)?;
         }
+        if let Some((scene, _)) = &scene {
+            if let Some(place) = app.mouse.click.take()
+                && let Some(key) = scene.key_at(place, &greeter.login.view())
+            {
+                greeter.handle(Event::Key(key), &mut greetd)?;
+            }
+            let over = app
+                .mouse
+                .place
+                .and_then(|place| scene.key_at(place, &greeter.login.view()));
+            greeter.changed |= over != hover;
+            hover = over;
+        }
         greeter.check_program(&mut greetd)?;
         greeter.handle(Event::Tick, &mut greetd)?;
 
@@ -136,7 +146,7 @@ fn run(trial: bool) -> Result<(), String> {
             if let Some((scene, canvas)) = &mut scene {
                 let clock = ZonedDateTime::now().strftime("%H:%M").to_string();
                 if shown.as_ref() != Some(&clock) || greeter.changed {
-                    scene.draw(canvas, &greeter.login.view(), &clock);
+                    scene.draw(canvas, &greeter.login.view(), &clock, hover);
                     // Otherwise it tries again once a buffer is free, which is an event.
                     if app.show(canvas, &scene.areas(), &handle)? {
                         shown = Some(clock);

@@ -14,7 +14,7 @@ use wayland_client::{
         wl_buffer::{self, WlBuffer},
         wl_compositor::WlCompositor,
         wl_keyboard::{self, KeyState, WlKeyboard},
-        wl_pointer::{self, WlPointer},
+        wl_pointer::{self, ButtonState, WlPointer},
         wl_registry::{self, WlRegistry},
         wl_seat::{self, Capability, WlSeat},
         wl_shm::{Format, WlShm},
@@ -38,11 +38,36 @@ use crate::{
 
 /// Larger than any screen. Keeps the sizes below in range.
 const MAX_SIDE: i32 = 16384;
+/// From linux/input-event-codes.h.
+const LEFT_BUTTON: u32 = 0x110;
+/// The mouse arrow, with its tip at the top left.
+const ARROW: [&str; 19] = [
+    "#            ",
+    "##           ",
+    "#.#          ",
+    "#..#         ",
+    "#...#        ",
+    "#....#       ",
+    "#.....#      ",
+    "#......#     ",
+    "#.......#    ",
+    "#........#   ",
+    "#.........#  ",
+    "#..........# ",
+    "#......######",
+    "#...#..#     ",
+    "#..# #..#    ",
+    "#.#  #..#    ",
+    "##    #..#   ",
+    "      #..#   ",
+    "       ##    ",
+];
 
 /// Everything that events of the compositor change.
 pub struct App {
     pub screens: Screens,
     pub keyboard: Keyboard,
+    pub mouse: Mouse,
     /// For the login, in the order in which they happened.
     pub events: Vec<Event>,
     /// The size to draw in, once the compositor has said it.
@@ -56,6 +81,18 @@ pub struct App {
     asked_size: (i32, i32),
     buffers: Vec<Buffer>,
     memory: Option<File>,
+}
+
+/// Where the mouse is, and what it did.
+#[derive(Default)]
+pub struct Mouse {
+    /// None until it moves, so that the arrow does not cover the box at the start.
+    pub place: Option<(f64, f64)>,
+    /// Where the left button was pressed.
+    pub click: Option<(f64, f64)>,
+    /// Of the last time that it came into the window.
+    serial: u32,
+    arrow: Option<WlSurface>,
 }
 
 struct Surface {
@@ -86,6 +123,7 @@ impl App {
         let mut app = Self {
             screens,
             keyboard: Keyboard::default(),
+            mouse: Mouse::default(),
             events: Vec::new(),
             size: None,
             closed: false,
@@ -125,6 +163,7 @@ impl App {
         toplevel.set_app_id("zgreeter".into());
         toplevel.set_fullscreen(None);
         surface.commit();
+        self.make_arrow(&compositor, queue)?;
         self.surface = Some(Surface {
             surface,
             _window: window,
@@ -212,6 +251,41 @@ impl App {
         }
         pool.destroy();
         self.memory = Some(memory);
+        Ok(())
+    }
+
+    /// Our own, as cage has none to offer once it has been hidden.
+    fn make_arrow(
+        &mut self,
+        compositor: &WlCompositor,
+        queue: &QueueHandle<Self>,
+    ) -> Result<(), String> {
+        let failed = |error| format!("cannot make the mouse arrow: {error}");
+        let pixels: Vec<u8> = ARROW
+            .iter()
+            .flat_map(|row| row.bytes())
+            .flat_map(|pixel| match pixel {
+                b'#' => [0x1e, 0x1e, 0x1e, 0xff],
+                b'.' => [0xff; 4],
+                _ => [0; 4],
+            })
+            .collect();
+        let memory = memfd_create("zgreeter-arrow", MemfdFlags::CLOEXEC)
+            .map(File::from)
+            .map_err(|error| failed(error.into()))?;
+        memory.write_all_at(&pixels, 0).map_err(failed)?;
+        let (width, height) = (ARROW[0].len() as i32, ARROW.len() as i32);
+        let pool = self
+            .shm
+            .create_pool(memory.as_fd(), pixels.len() as i32, queue, ());
+        let format = Format::Argb8888;
+        let buffer = pool.create_buffer(0, width, height, width * 4, format, queue, ());
+        pool.destroy();
+        let arrow = compositor.create_surface(queue, ());
+        arrow.attach(Some(&buffer), 0, 0);
+        arrow.damage_buffer(0, 0, width, height);
+        arrow.commit();
+        self.mouse.arrow = Some(arrow);
         Ok(())
     }
 
@@ -338,6 +412,7 @@ impl Dispatch<WlSeat, ()> for App {
             app.wl_keyboard = Some(seat.get_keyboard(queue, ()));
         }
         if !capabilities.contains(Capability::Pointer) {
+            app.mouse.place = None;
             if let Some(pointer) = app.wl_pointer.take() {
                 pointer.release();
             }
@@ -349,16 +424,40 @@ impl Dispatch<WlSeat, ()> for App {
 
 impl Dispatch<WlPointer, ()> for App {
     fn event(
-        _: &mut Self,
+        app: &mut Self,
         pointer: &WlPointer,
         event: wl_pointer::Event,
         (): &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        // There is nothing to click on.
-        if let wl_pointer::Event::Enter { serial, .. } = event {
-            pointer.set_cursor(serial, None, 0, 0);
+        if !pointer.is_alive() {
+            return;
+        }
+        let mouse = &mut app.mouse;
+        match event {
+            wl_pointer::Event::Enter { serial, .. } => {
+                mouse.serial = serial;
+                mouse.place = None;
+                pointer.set_cursor(serial, None, 0, 0);
+            }
+            wl_pointer::Event::Leave { .. } => mouse.place = None,
+            wl_pointer::Event::Motion {
+                surface_x,
+                surface_y,
+                ..
+            } => {
+                if mouse.place.is_none() {
+                    pointer.set_cursor(mouse.serial, mouse.arrow.as_ref(), 0, 0);
+                }
+                mouse.place = Some((surface_x, surface_y));
+            }
+            wl_pointer::Event::Button {
+                button: LEFT_BUTTON,
+                state: WEnum::Value(ButtonState::Pressed),
+                ..
+            } => mouse.click = mouse.place,
+            _ => {}
         }
     }
 }

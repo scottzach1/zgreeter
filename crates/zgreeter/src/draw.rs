@@ -21,6 +21,11 @@ pub struct Rect {
 
 impl Rect {
     #[must_use]
+    pub fn contains(self, x: f32, y: f32) -> bool {
+        (self.x..self.x + self.width).contains(&x) && (self.y..self.y + self.height).contains(&y)
+    }
+
+    #[must_use]
     pub fn grown(self, by: f32) -> Self {
         Self {
             x: self.x - by,

@@ -3,6 +3,7 @@
 use zgreeter_core::{
     config::{Colour, Config},
     layout,
+    login::Key,
     view::{BoxState, Content, Power, View},
 };
 
@@ -73,24 +74,47 @@ impl Scene {
         ]
     }
 
-    /// `clock` is the time as it should be shown.
-    pub fn draw(&self, canvas: &mut Canvas, view: &View, clock: &str) {
+    /// The key that a click at this place stands for.
+    #[must_use]
+    pub fn key_at(&self, (x, y): (f64, f64), view: &View) -> Option<Key> {
+        let (x, y) = (x as f32, y as f32);
+        let rect = self.user_rect();
+        if rect.contains(x, y) {
+            return Some(Key::OtherUser);
+        }
+        let mut keys = self.bottom_line(view).into_iter();
+        keys.find(|(rect, ..)| rect.grown(layout::CLICK_MARGIN).contains(x, y))
+            .map(|(.., key)| key)
+    }
+
+    /// `clock` is the time as it should be shown, and `hover` what the mouse is over.
+    pub fn draw(&self, canvas: &mut Canvas, view: &View, clock: &str, hover: Option<Key>) {
         let areas = self.areas();
         for area in areas {
             canvas.restore(&self.background, area);
         }
         canvas.clip = areas[0];
-        self.draw_middle(canvas, view, clock);
+        self.draw_middle(canvas, view, clock, hover == Some(Key::OtherUser));
         canvas.clip = areas[1];
-        self.draw_power(canvas, view);
+        self.draw_bottom(canvas, view, hover);
     }
 
-    fn draw_middle(&self, canvas: &mut Canvas, view: &View, clock: &str) {
+    fn draw_middle(&self, canvas: &mut Canvas, view: &View, clock: &str, hover: bool) {
         let colours = &self.config.colors;
         let middle = canvas.height as f32 / 2.0;
         if let Some(picture) = &self.picture {
             let size = (layout::PICTURE, layout::PICTURE);
-            canvas.picture(centred(canvas, size, layout::PICTURE_UP), picture);
+            let rect = centred(canvas, size, layout::PICTURE_UP);
+            if view.has_picture {
+                canvas.picture(rect, picture);
+            } else {
+                canvas.pill(rect, colours.base);
+                let letter: String = view.user.chars().take(1).collect();
+                let y = rect.y + rect.height / 2.0;
+                let letter = letter.to_uppercase();
+                self.font()
+                    .label(canvas, layout::LETTER_POINTS, y, &letter, colours.accent);
+            }
         }
         let clock_y = middle - layout::CLOCK_UP;
         self.clock_font()
@@ -100,28 +124,80 @@ impl Scene {
             canvas,
             layout::NAME_POINTS,
             name_y,
-            &self.config.user,
-            colours.user,
+            view.user,
+            if hover { colours.text } else { colours.user },
         );
 
         self.draw_box(canvas, view);
         self.draw_message(canvas, view);
     }
 
-    fn draw_power(&self, canvas: &mut Canvas, view: &View) {
+    fn draw_bottom(&self, canvas: &mut Canvas, view: &View, hover: Option<Key>) {
         let colours = &self.config.colors;
-        let (text, colour) = match view.power {
-            None => (
-                "F1  Restart     F2  Shut down     F3  Text login",
-                colours.user,
-            ),
-            Some(Power::Restart) => ("Press F1 again to restart", colours.text),
-            Some(Power::ShutDown) => ("Press F2 again to shut down", colours.text),
-            Some(Power::TextLogin) => ("Press F3 again for the text login", colours.text),
+        for (rect, text, key) in self.bottom_line(view) {
+            let colour = if hover == Some(key) || view.power.is_some() {
+                colours.text
+            } else {
+                colours.user
+            };
+            let y = rect.y + rect.height / 2.0;
+            self.font()
+                .text(canvas, layout::POWER_POINTS, (rect.x, y), text, colour);
+        }
+    }
+
+    /// The picture and the name.
+    fn user_rect(&self) -> Rect {
+        let size = (layout::PICTURE, layout::PICTURE);
+        let picture = centred(&self.background, size, layout::PICTURE_UP);
+        Rect {
+            height: layout::PICTURE_UP - layout::NAME_UP
+                + layout::PICTURE / 2.0
+                + layout::NAME_POINTS,
+            ..picture
+        }
+    }
+
+    /// What the bottom of the screen says, where, and which key it stands for.
+    fn bottom_line(&self, view: &View) -> Vec<(Rect, &'static str, Key)> {
+        let texts = match view.power {
+            None => vec![
+                ("F1  Restart", Key::Power(Power::Restart)),
+                ("F2  Shut down", Key::Power(Power::ShutDown)),
+                ("F3  Text login", Key::Power(Power::TextLogin)),
+                ("F4  Other user", Key::OtherUser),
+            ],
+            Some(power) => {
+                let text = match power {
+                    Power::Restart => "Press F1 or click again to restart",
+                    Power::ShutDown => "Press F2 or click again to shut down",
+                    Power::TextLogin => "Press F3 or click again for the text login",
+                };
+                vec![(text, Key::Power(power))]
+            }
         };
-        let bottom = canvas.height as f32 - layout::POWER_BOTTOM;
-        self.font()
-            .label(canvas, layout::POWER_POINTS, bottom, text, colour);
+        let Some(font) = self.font().0 else {
+            return vec![];
+        };
+        let width = |text| font.width(layout::POWER_POINTS, text);
+        let (height, _) = font.line(layout::POWER_POINTS);
+        let all: f32 = texts.iter().map(|(text, _)| width(text)).sum();
+        let gaps = (texts.len() - 1) as f32 * layout::POWER_GAP;
+        let mut x = (self.background.width as f32 - all - gaps) / 2.0;
+        let y = self.background.height as f32 - layout::POWER_BOTTOM - height / 2.0;
+        let mut line = Vec::new();
+        for (text, key) in texts {
+            let width = width(text);
+            let rect = Rect {
+                x,
+                y,
+                width,
+                height,
+            };
+            line.push((rect, text, key));
+            x += width + layout::POWER_GAP;
+        }
+        line
     }
 
     fn draw_box(&self, canvas: &mut Canvas, view: &View) {
@@ -210,8 +286,23 @@ impl Text<'_> {
         let Some(font) = self.0 else {
             return;
         };
-        let (height, ascent) = font.line(points);
         let x = (canvas.width as f32 - font.width(points, text)) / 2.0;
+        self.text(canvas, points, (x, y), text, colour);
+    }
+
+    /// From `x` to the right.
+    fn text(
+        &self,
+        canvas: &mut Canvas,
+        points: f32,
+        (x, y): (f32, f32),
+        text: &str,
+        colour: Colour,
+    ) {
+        let Some(font) = self.0 else {
+            return;
+        };
+        let (height, ascent) = font.line(points);
         // On whole pixels, so that lines are sharp.
         let baseline = (y - height / 2.0 + ascent).round();
         canvas.text(font, points, (x.round(), baseline), text, colour);

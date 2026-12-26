@@ -29,6 +29,9 @@ pub enum Power {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct View<'a> {
+    pub user: &'a str,
+    /// Whether the picture belongs to this user.
+    pub has_picture: bool,
     pub state: BoxState,
     pub content: Content<'a>,
     /// Below the box, such as a message from PAM. Can be empty.

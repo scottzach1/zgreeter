@@ -231,6 +231,33 @@ case $part in
 		typed "$password" -k Return
 		eventually "it cannot log in" sessions 1
 		;;
+	# Another user, and back to the usual one.
+	other)
+		useradd --create-home you
+		echo "you:other" | chpasswd
+		start
+		ready
+		typed half -k F4 you
+		sleep 0.3
+		shot name
+		typed -k Return
+		sleep 0.5
+		shot other
+		typed "$password" -k Return
+		eventually "the password of somebody else is not refused" outline $red
+		sleep 0.5
+		typed other -k Return
+		eventually "another user cannot log in" sessions 1
+		[[ $(cat /tmp/session) == "you wayland two words" ]] || fail "the wrong session: $(cat /tmp/session)"
+		touch /tmp/end
+		ready
+		rm /tmp/end
+		typed -k F4 yo -k Escape -k Escape
+		sleep 0.5
+		typed "$password" -k Return
+		eventually "the usual user cannot log in" sessions 2
+		[[ $(tail -1 /tmp/session) == "me "* ]] || fail "the wrong session: $(cat /tmp/session)"
+		;;
 	# tuigreet, because the user wants it.
 	text)
 		start
@@ -242,7 +269,7 @@ case $part in
 		tuigreet_login
 		eventually "tuigreet cannot log in" sessions 1
 		;;
-	# The right password only shows a text, and nothing restarts.
+	# The right password only shows a text, and nothing restarts. Then it is over.
 	trial)
 		sed -i 's/zgreeter-session/& --trial/' /etc/greetd/config.toml
 		start
@@ -251,7 +278,10 @@ case $part in
 		sleep 0.5
 		[[ ! -s /tmp/power ]] || fail "the trial restarts"
 		typed "$password" -k Return
-		eventually "the trial does not work" screen_says "The login works."
+		eventually "the trial does not work" outline $green
+		sleep 0.5
+		shot works
+		eventually "the trial does not end" bash -c '! pgrep -x "greetd|cage|zgreeter|tuigreet"'
 		sessions 0 || fail "the trial started a session"
 		;;
 	*)

@@ -22,6 +22,8 @@ RTX 3080 and an Odyssey G9.
 | Area | What | Milestone |
 |---|---|---|
 | Look | Blurred wallpaper, clock, picture, name, password box | M1 |
+| Other users | F4, or a click on the name, asks for a user name. They get the same session, and a letter instead of the picture | M3 |
+| Mouse | The name and the keys at the bottom can be clicked | M3 |
 | Login | Straight to the password. Wrong ones and messages from PAM are shown, and another try is possible | M2 |
 | Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it | M2 |
 | Screen | Picks the configured mode, since the G9 prefers a wrong one | M2 |
@@ -65,12 +67,12 @@ the login.
 
 | Not doing | Instead |
 |---|---|
-| Choosing a user or a session | The config. tuigreet, for anything unusual |
+| A list of users, and choosing a session | Typing the name, as a list would tell everybody who has an account. The config, and tuigreet for anything unusual |
 | Light mode | Not for now. The light wallpaper and darkman's state are in the home folder, which the greeter cannot read |
 | Logging in without a password | Not planned |
 | Fingerprints and smartcards | Whatever PAM asks is shown, but nothing is made for them |
 | Several monitors | There is one here. More should work, but are not tested |
-| A mouse pointer, on-screen keyboard, screen reader | tuigreet has none of these either |
+| An on-screen keyboard, screen reader | tuigreet has none of these either |
 | Pictures other than PNG | Convert them |
 | Packaging | Not for now |
 
@@ -91,6 +93,6 @@ Proposed in #1. Numbers 1 to 3 were agreed with the user beforehand.
 2. **Dark all day** in the first version.
 3. **tuigreet stays installed** as the fallback.
 4. **cage** is the compositor, see [architecture](architecture.md#compositor).
-5. **Keys instead of buttons** for restarting and shutting down, as the lock screen has no
-   buttons either, and then zgreeter needs no pointer.
+5. **Words instead of buttons** at the bottom, as the lock screen has no buttons either. They
+   name the keys, and can be clicked.
 6. **Audience:** personal, as for zbspwm.

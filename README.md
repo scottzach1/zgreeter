@@ -5,7 +5,7 @@ looks like my lock screen: a blurred wallpaper, a clock, a picture, and one pass
 
 ## Status
 
-It works in a virtual machine, and has not been used on a real screen yet.
+It works on my computer in a trial, and is not my real login screen yet.
 See [docs/scope.md](docs/scope.md), [docs/architecture.md](docs/architecture.md),
 [docs/code-layout.md](docs/code-layout.md) and [docs/security.md](docs/security.md).
 
@@ -31,11 +31,10 @@ which is for tuigreet.
 sudo dist/zgreeter-trial
 ```
 
-It shows up on VT 3 for two minutes, and then your session comes back by itself, even if the
-screen stays black. One wrong password should turn the box red. Not three, because PAM counts
-them and locks the account for ten minutes, also for sudo and the lock screen. The right one
-only shows a text for ten seconds, and F1 and F2 do nothing. Stay on VT 3 until it is over.
-Otherwise it may come back while you type.
+It shows up on VT 3. Your session comes back by itself after the right password, or after two
+minutes, even if the screen stays black. One wrong password should turn the box red. Not three, because PAM counts
+them and locks the account for ten minutes, also for sudo and the lock screen. F1 and
+F2 do nothing.
 
 **Then use it,** in `/etc/greetd/config.toml`, from the next start or logout:
 

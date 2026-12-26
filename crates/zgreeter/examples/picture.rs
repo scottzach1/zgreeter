@@ -25,7 +25,10 @@ fn main() -> Result<(), String> {
     let config = std::fs::read_to_string(config).map_err(|error| format!("{config}: {error}"))?;
     let config = Config::parse(&config)?;
 
+    let user = config.user.clone();
     let empty = View {
+        user: &user,
+        has_picture: true,
         state: BoxState::Ready,
         content: Content::Prompt("Password..."),
         message: "",
@@ -37,7 +40,22 @@ fn main() -> Result<(), String> {
         content: Content::Prompt("Wrong password"),
         ..empty
     };
+    let other = View {
+        user: "alice",
+        has_picture: false,
+        ..empty
+    };
     let views = [
+        ("other", other),
+        (
+            "other-name",
+            View {
+                user: "Other user",
+                content: Content::Prompt("User name"),
+                message: "Escape leads back to zaci",
+                ..other
+            },
+        ),
         ("empty", empty),
         (
             "typed",
@@ -90,7 +108,7 @@ fn main() -> Result<(), String> {
     let mut canvas = scene.canvas();
     for (name, view) in &views {
         let start = std::time::Instant::now();
-        scene.draw(&mut canvas, view, "11:18");
+        scene.draw(&mut canvas, view, "11:18", None);
         println!("{name}: {:?}", start.elapsed());
         save(&canvas, &Path::new(folder).join(format!("{name}.png")))?;
     }
