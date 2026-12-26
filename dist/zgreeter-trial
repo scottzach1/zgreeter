@@ -1,0 +1,12 @@
+#!/bin/sh
+# Shows zgreeter on VT 3 for two minutes, next to a running session and without changing the
+# real login. Then it comes back, even if cage hangs. Run it as root.
+#
+# systemd-run starts greetd outside of the session, as logind gives it no screen otherwise.
+set -eu
+back=$(cat /sys/class/tty/tty0/active)
+exec systemd-run --collect --unit zgreeter-trial --property RuntimeMaxSec=120 \
+	--property TimeoutStopSec=5 \
+	--property 'ExecStopPost=-/usr/bin/pkill -KILL -u greeter' \
+	--property "ExecStopPost=/usr/bin/chvt ${back#tty}" \
+	/usr/bin/greetd --config /etc/greetd/zgreeter-trial.toml

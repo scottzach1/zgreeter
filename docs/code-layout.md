@@ -25,7 +25,7 @@ crates/zgreeter/src/
   programs.rs             the only place that starts programs
 
 crates/zgreeter/examples/ picture: every state as a PNG
-dist/                     what is installed: zgreeter-session and the configs
+dist/                     what is installed: zgreeter-session and the configs. And zgreeter-trial
 dev/headless.sh           the whole program with the real greetd, in containers
 ```
 

@@ -25,18 +25,17 @@ sudo install -m 644 PICTURE.png /etc/greetd/zgreeter.png
 Change `/etc/greetd/zgreeter.toml` to fit, and the command at the end of `zgreeter-session`,
 which is for tuigreet.
 
-**Try it first,** on another VT and without changing the real login. Save your work, as the
-screen may go black:
+**Try it first,** without changing the real login. Save your work, as the screen may go black:
 
 ```sh
-sudo systemd-run --collect --unit zgreeter-trial greetd --config /etc/greetd/zgreeter-trial.toml
+sudo dist/zgreeter-trial
 ```
 
-Without `systemd-run` it would belong to your session, get no screen, and show only tuigreet.
-It shows up on VT 3. One wrong password should turn the box red. Not three, because PAM counts
+It shows up on VT 3 for two minutes, and then your session comes back by itself, even if the
+screen stays black. One wrong password should turn the box red. Not three, because PAM counts
 them and locks the account for ten minutes, also for sudo and the lock screen. The right one
-only shows a text for ten seconds, and F1 and F2 do nothing. Ctrl+Alt+F1 leads back, and this
-ends it: `sudo systemctl stop zgreeter-trial`
+only shows a text for ten seconds, and F1 and F2 do nothing. Stay on VT 3 until it is over.
+Otherwise it may come back while you type.
 
 **Then use it,** in `/etc/greetd/config.toml`, from the next start or logout:
 
@@ -47,7 +46,9 @@ user = "greeter"
 ```
 
 If something goes wrong, `journalctl -t zgreeter` says why, and Ctrl+Alt+F2 is a text login.
-Pressing F3 twice changes to tuigreet, even if the screen is black. To go back, put the old command into `config.toml`.
+Pressing F3 twice changes to tuigreet, even if the screen is black. If even the keys do
+nothing, press the power button once, which shuts down properly. To go back, put the old
+command into `config.toml`.
 
 ## Licence
 
