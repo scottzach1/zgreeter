@@ -138,6 +138,7 @@ impl Keyboard {
             sym::KEY_BackSpace => Some(Key::Backspace),
             sym::KEY_F1 => Some(Key::Power(Power::Restart)),
             sym::KEY_F2 => Some(Key::Power(Power::ShutDown)),
+            sym::KEY_F3 => Some(Key::Power(Power::TextLogin)),
             sym::KEY_u if control => Some(Key::Clear),
             _ if control
                 || self.is_active(xkb::MOD_NAME_ALT)

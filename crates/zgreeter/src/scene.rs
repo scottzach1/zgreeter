@@ -111,9 +111,13 @@ impl Scene {
     fn draw_power(&self, canvas: &mut Canvas, view: &View) {
         let colours = &self.config.colors;
         let (text, colour) = match view.power {
-            None => ("F1  Restart     F2  Shut down", colours.user),
+            None => (
+                "F1  Restart     F2  Shut down     F3  Text login",
+                colours.user,
+            ),
             Some(Power::Restart) => ("Press F1 again to restart", colours.text),
             Some(Power::ShutDown) => ("Press F2 again to shut down", colours.text),
+            Some(Power::TextLogin) => ("Press F3 again for the text login", colours.text),
         };
         let bottom = canvas.height as f32 - layout::POWER_BOTTOM;
         self.font()
@@ -131,6 +135,16 @@ impl Scene {
         canvas.pill(rect.grown(layout::OUTLINE), outline);
         canvas.pill(rect, colours.base);
 
+        // Nothing that is typed or asked may leave the box.
+        let clip = canvas.clip;
+        canvas.clip = Area {
+            left: clip.left.max(rect.x.max(0.0) as usize).min(clip.right),
+            right: clip
+                .right
+                .min((rect.x + rect.width).max(0.0) as usize)
+                .max(clip.left),
+            ..clip
+        };
         let y = rect.y + rect.height / 2.0;
         match view.content {
             Content::Prompt(text) => {
@@ -153,6 +167,7 @@ impl Scene {
                 }
             }
         }
+        canvas.clip = clip;
     }
 
     fn draw_message(&self, canvas: &mut Canvas, view: &View) {

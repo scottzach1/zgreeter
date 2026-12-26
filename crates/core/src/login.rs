@@ -4,13 +4,16 @@
 
 use crate::{
     config::Config,
+    layout,
     message::{ErrorType, Question, Request, Response},
     secret::Secret,
     view::{BoxState, Content, Power, View},
 };
 
-/// How long the first press for restarting or shutting down counts.
+/// How long the first press of F1, F2 or F3 counts.
 const POWER_MILLIS: u64 = 5000;
+/// In letters. More would not fit into the box.
+const LONGEST_PROMPT: usize = 40;
 /// Of what PAM says in one try. More would not fit on the screen.
 const LONGEST_MESSAGE: usize = 1000;
 
@@ -194,7 +197,7 @@ impl Login {
                 };
                 self.state = State::Asking {
                     secret,
-                    prompt: auth_message,
+                    prompt: plain(&auth_message),
                 };
                 vec![]
             }
@@ -252,7 +255,7 @@ impl Login {
                     Content::Prompt(match self.failure {
                         Some(failure) => failure,
                         None if is_password(prompt) => "Password...",
-                        None => prompt.trim(),
+                        None => prompt,
                     })
                 } else if *secret {
                     Content::Dots(self.typed.letters())
@@ -285,6 +288,12 @@ impl Login {
             power: self.power.map(|(power, _)| power),
         }
     }
+}
+
+/// Short, and without control characters.
+fn plain(prompt: &str) -> String {
+    let letters = prompt.trim().chars().filter(|&c| layout::is_plain(c));
+    letters.take(LONGEST_PROMPT).collect()
 }
 
 /// The usual question. Any other is shown as PAM wrote it.
@@ -517,6 +526,19 @@ mod tests {
         assert_eq!(test.login.view().power, None);
         assert!(test.key(shut_down).is_empty(), "too late");
         assert_eq!(test.key(shut_down), ["ShutDown"]);
+    }
+
+    #[test]
+    fn a_strange_question_stays_in_the_box() {
+        let mut test = Test::asking();
+        test.typed("a");
+        let question = format!("a\u{1b}[0m\u{202e}b\n{}", "x".repeat(60_000));
+        test.greetd(ask(Question::Visible, &question));
+        let Content::Prompt(prompt) = test.login.view().content else {
+            panic!("no prompt");
+        };
+        assert!(prompt.starts_with("a[0mbxx"));
+        assert_eq!(prompt.len(), LONGEST_PROMPT);
     }
 
     #[test]

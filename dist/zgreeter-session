@@ -2,18 +2,16 @@
 # greetd starts this as the user greeter. It shows zgreeter, and tuigreet if that fails.
 #
 # cage returns the exit code of zgreeter, which is 0 only when a session is about to start.
+# cage returns 0 as well when it is told to end, but then greetd is ending too.
 # -s keeps Ctrl+Alt+F2 working. The output goes to the journal: journalctl -t zgreeter
 #
-# With --trial, the right password only shows a text.
+# With --trial, the right password only shows a text, and the keys at the bottom do nothing.
 session='river -no-xwayland'
-if [ "${1-}" = --trial ]; then
-	session="sh -c 'echo The login works.; sleep 10'"
-	set -- --session "$session"
-fi
+[ "${1-}" != --trial ] || session="sh -c 'echo The login works.; sleep 10'"
 
 /usr/bin/systemd-cat -t zgreeter /usr/bin/cage -s -- /usr/local/bin/zgreeter "$@" && exit
 
 # A login that zgreeter had begun would keep tuigreet from beginning another one.
 /usr/local/bin/zgreeter --cancel
-exec /usr/bin/tuigreet --time --asterisks --greeting 'zgreeter failed, see journalctl -t zgreeter' \
+exec /usr/bin/tuigreet --time --asterisks --greeting 'Text login, see journalctl -t zgreeter' \
 	--env XDG_SESSION_TYPE=wayland --cmd "$session"

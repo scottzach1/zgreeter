@@ -23,6 +23,8 @@ pub enum Content<'a> {
 pub enum Power {
     Restart,
     ShutDown,
+    /// Give up, so that tuigreet takes over.
+    TextLogin,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

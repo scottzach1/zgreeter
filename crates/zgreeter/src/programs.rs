@@ -2,14 +2,17 @@
 
 use std::process::{Child, Command, Stdio};
 
-use zgreeter_core::view::Power;
+// logind allows both to whoever is at the machine.
 
-/// Asks systemd to restart or shut down. logind allows that to whoever is at the machine.
-pub fn power(power: Power) -> Result<Child, String> {
-    let verb = match power {
-        Power::Restart => "reboot",
-        Power::ShutDown => "poweroff",
-    };
+pub fn restart() -> Result<Child, String> {
+    systemctl("reboot")
+}
+
+pub fn shut_down() -> Result<Child, String> {
+    systemctl("poweroff")
+}
+
+fn systemctl(verb: &str) -> Result<Child, String> {
     Command::new("/usr/bin/systemctl")
         .args(["--no-ask-password", verb])
         .stdin(Stdio::null())

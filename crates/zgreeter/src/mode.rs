@@ -18,6 +18,9 @@ use crate::window::App;
 pub struct Screens {
     wanted: Option<Mode>,
     heads: Vec<Head>,
+    /// The newest list, and the one that the last request was about.
+    serial: u32,
+    asked: Option<u32>,
     settled: bool,
 }
 
@@ -60,7 +63,8 @@ impl Screens {
         }
     }
 
-    fn apply(&mut self, manager: &ZwlrOutputManagerV1, serial: u32, queue: &QueueHandle<App>) {
+    fn apply(&mut self, manager: &ZwlrOutputManagerV1, queue: &QueueHandle<App>) {
+        let serial = self.serial;
         let Some(wanted) = self.wanted else {
             return;
         };
@@ -72,21 +76,28 @@ impl Screens {
                 .iter()
                 .map(|mode| (mode.size.0, mode.size.1, mode.rate))
                 .collect();
-            let chosen = wanted.choose(&modes).map(|chosen| &head.modes[chosen].mode);
-            if chosen.is_some() && chosen != head.current.as_ref() {
+            let chosen = wanted
+                .choose(&modes)
+                .map(|chosen| head.modes[chosen].mode.clone());
+            if chosen.is_some() && chosen != head.current {
                 changes.push((index, chosen));
             } else if chosen.is_none() && head.is_virtual {
                 // It lists only the size that it has, but takes any. For the tests.
                 // A real one could stay black.
                 changes.push((index, None));
+            } else if chosen.is_none() {
+                eprintln!("zgreeter: the screen does not have the configured mode");
             }
+        }
+        for head in self.heads.iter_mut().filter(|head| head.enabled) {
+            head.tried = true;
         }
         if changes.is_empty() {
             self.settled = true;
             return;
         }
         // It has to name every screen, also those that stay as they are.
-        let configuration = manager.create_configuration(serial, queue, ());
+        let configuration = manager.create_configuration(serial, queue, manager.clone());
         for (index, head) in self.heads.iter().enumerate() {
             if !head.enabled {
                 configuration.disable_head(&head.head);
@@ -103,9 +114,7 @@ impl Screens {
             }
         }
         configuration.apply();
-        for head in self.heads.iter_mut().filter(|head| head.enabled) {
-            head.tried = true;
-        }
+        self.asked = Some(serial);
     }
 }
 
@@ -128,7 +137,8 @@ impl Dispatch<ZwlrOutputManagerV1, ()> for App {
                 modes: Vec::new(),
             }),
             zwlr_output_manager_v1::Event::Done { serial } => {
-                app.screens.apply(manager, serial, queue);
+                app.screens.serial = serial;
+                app.screens.apply(manager, queue);
             }
             _ => {}
         }
@@ -212,21 +222,24 @@ impl Dispatch<ZwlrOutputModeV1, ()> for App {
     }
 }
 
-impl Dispatch<ZwlrOutputConfigurationV1, ()> for App {
+impl Dispatch<ZwlrOutputConfigurationV1, ZwlrOutputManagerV1> for App {
     fn event(
         app: &mut Self,
         configuration: &ZwlrOutputConfigurationV1,
         event: zwlr_output_configuration_v1::Event,
-        (): &(),
+        manager: &ZwlrOutputManagerV1,
         _: &Connection,
-        _: &QueueHandle<Self>,
+        queue: &QueueHandle<Self>,
     ) {
         match event {
             zwlr_output_configuration_v1::Event::Succeeded => app.screens.settled = true,
-            // Something else changed first, and a new list follows.
+            // Something else changed first, and a new list follows, unless it is here already.
             zwlr_output_configuration_v1::Event::Cancelled => {
                 for head in &mut app.screens.heads {
                     head.tried = false;
+                }
+                if app.screens.asked != Some(app.screens.serial) {
+                    app.screens.apply(manager, queue);
                 }
             }
             _ => app

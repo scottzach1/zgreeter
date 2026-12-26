@@ -60,7 +60,7 @@ chmod 755 /usr/local/bin/* /usr/bin/systemctl /usr/bin/systemd-cat
 # A container may not raise limits.
 sed -i '/pam_limits/d' /etc/pam.d/system-auth
 # Installed as on a real system.
-install -m 755 target/debug/zgreeter dist/zgreeter-session /usr/local/bin/
+install -m 755 target/release/zgreeter dist/zgreeter-session /usr/local/bin/
 useradd --create-home me
 echo "me:$password" | chpasswd
 cat >/etc/greetd/zgreeter.toml <<-'TOML'
@@ -133,13 +133,15 @@ case $part in
 		sleep 0.5
 		shot failed
 		sessions 0 || fail "a wrong password started a session"
-		# Backspace, Escape, and Enter with nothing typed.
-		typed "$password"xy -k BackSpace -k BackSpace -k BackSpace -k Escape -k Return
-		outline $accent || fail "Enter alone was taken for a password"
+		# greetd would log a try with an empty password.
+		tries=$(grep -c AUTH_ERR "$log")
+		typed xy -k Escape -k Return
+		sleep 3
+		[[ $(grep -c AUTH_ERR "$log") == "$tries" ]] || fail "Enter alone was taken for a password"
 		pid=$(zgreeter_pid)
 		if grep -q "core file size *0 *0" "/proc/$pid/limits"; then :; else fail "it can dump its memory"; fi
 		[[ $(stat -c %U "/proc/$pid/mem") == root ]] || fail "others of the same user can read its memory"
-		typed "$password"
+		typed "$password"x -k BackSpace
 		python3 dev/find-in-memory.py "$pid" "$password" || fail "the test does not find a password that is there"
 		kill -STOP "$(pgrep -x greetd | head -1)"
 		typed -k Return
@@ -229,11 +231,25 @@ case $part in
 		typed "$password" -k Return
 		eventually "it cannot log in" sessions 1
 		;;
-	# The right password only shows a text.
+	# tuigreet, because the user wants it.
+	text)
+		start
+		ready
+		typed -k F3
+		sleep 0.3
+		pgrep -x zgreeter >/dev/null || fail "one press was enough"
+		typed -k F3
+		tuigreet_login
+		eventually "tuigreet cannot log in" sessions 1
+		;;
+	# The right password only shows a text, and nothing restarts.
 	trial)
 		sed -i 's/zgreeter-session/& --trial/' /etc/greetd/config.toml
 		start
 		ready
+		typed -k F1 -k F1 -k F2 -k F2
+		sleep 0.5
+		[[ ! -s /tmp/power ]] || fail "the trial restarts"
 		typed "$password" -k Return
 		eventually "the trial does not work" screen_says "The login works."
 		sessions 0 || fail "the trial started a session"

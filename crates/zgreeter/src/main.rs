@@ -25,9 +25,12 @@ use zgreeter::{
 use zgreeter_core::{
     config::Config,
     login::{Effect, Event, Login},
+    view::Power,
 };
 
 const CONFIG: &str = "/etc/greetd/zgreeter.toml";
+/// greetd gives it to a shell, with the terminal as its output.
+const TRIAL_SESSION: &str = "sh -c 'echo The login works.; sleep 10'";
 /// How long the screen may take to change its mode.
 const MODE_PATIENCE: Duration = Duration::from_secs(3);
 /// How long until something has to be on the screen. After that, tuigreet is better.
@@ -39,10 +42,10 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match arguments.as_slice() {
-        [] => run(None),
-        ["--session", session] => run(Some(session)),
+        [] => run(false),
+        ["--trial"] => run(true),
         ["--cancel"] => greetd::cancel(),
-        _ => Err("usage: zgreeter [--session COMMAND | --cancel]".into()),
+        _ => Err("usage: zgreeter [--trial | --cancel]".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -54,8 +57,8 @@ fn main() -> ExitCode {
 }
 
 /// Ends without an error only once greetd has a session to start.
-/// `session` replaces the one in the config, for trying it out.
-fn run(session: Option<&str>) -> Result<(), String> {
+/// In a trial, the right password only shows a text, and the keys at the bottom do nothing.
+fn run(trial: bool) -> Result<(), String> {
     // A crash must not write the password to a file, and nothing else that runs as this user
     // may look into this process.
     set_dumpable_behavior(DumpableBehavior::NotDumpable).map_err(|error| error.to_string())?;
@@ -67,8 +70,8 @@ fn run(session: Option<&str>) -> Result<(), String> {
 
     let text = std::fs::read_to_string(CONFIG).map_err(|error| format!("{CONFIG}: {error}"))?;
     let mut config = Config::parse(&text).map_err(|error| format!("{CONFIG}: {error}"))?;
-    if let Some(session) = session {
-        config.session = session.into();
+    if trial {
+        config.session = TRIAL_SESSION.into();
     }
     let mut greetd = Greetd::connect()?;
     let (login, effects) = Login::new(&config);
@@ -76,6 +79,7 @@ fn run(session: Option<&str>) -> Result<(), String> {
         login,
         start: Instant::now(),
         program: None,
+        trial,
         changed: true,
         finished: false,
     };
@@ -212,6 +216,7 @@ struct Greeter {
     start: Instant,
     /// `systemctl`, until it is done.
     program: Option<Child>,
+    trial: bool,
     /// Since it was last drawn.
     changed: bool,
     finished: bool,
@@ -234,13 +239,23 @@ impl Greeter {
             match effect {
                 Effect::Send(request) => greetd.send(&request)?,
                 Effect::Finish => self.finished = true,
-                Effect::Power(power) if self.program.is_none() => match programs::power(power) {
-                    Ok(program) => self.program = Some(program),
-                    Err(error) => {
-                        eprintln!("zgreeter: {error}");
-                        self.handle(Event::PowerFailed, greetd)?;
+                Effect::Power(Power::TextLogin) => {
+                    return Err("the text login was asked for".into());
+                }
+                Effect::Power(power) if self.program.is_none() => {
+                    let program = match power {
+                        _ if self.trial => Err("this is only a trial".into()),
+                        Power::Restart => programs::restart(),
+                        _ => programs::shut_down(),
+                    };
+                    match program {
+                        Ok(program) => self.program = Some(program),
+                        Err(error) => {
+                            eprintln!("zgreeter: {error}");
+                            self.handle(Event::PowerFailed, greetd)?;
+                        }
                     }
-                },
+                }
                 Effect::Power(_) => {}
             }
         }

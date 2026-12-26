@@ -86,14 +86,15 @@ greetd joins the session command with spaces and gives it to `/bin/sh`, after lo
 | zgreeter crashes, also during a login | tuigreet, after the half-finished login is cancelled |
 | No window appears within ten seconds | zgreeter exits with an error, so tuigreet |
 | zgreeter hangs, or the screen stays black | Ctrl+Alt+F2 gives a text login, as `cage -s` allows it |
+| zgreeter works, but not as it should, such as with the wrong user in the config | F3 twice ends it, so tuigreet. That also works if the screen is black |
 | cage hangs | Nothing notices it, and it is also what switches VTs. ssh, or the power button |
 | cage crashes after a login that worked | tuigreet shows up for up to five seconds. Then greetd ends it and starts the session |
-| tuigreet fails as well | greetd exits, and systemd starts it again, up to five times in 30 seconds. Then Ctrl+Alt+F2 |
+| tuigreet fails as well | greetd exits, and systemd starts it again, up to five times in 30 seconds. Then Ctrl+Alt+F2. If each failure takes longer than that, it goes on, and comes back to VT 1 each time |
 
 **The half-finished login.** If a greeter dies, greetd 0.10.3 does not cancel the login that
 it had begun, and would tell tuigreet that one is already being configured.
 `zgreeter-session` therefore runs `zgreeter --cancel` first. `dev/headless.sh` tests crashes of
-both, a config with a mistake, and a missing cage. The others are not tested.
+both, a config with a mistake, a missing cage, and F3. The others are not tested.
 
 ## Drawing
 
@@ -152,7 +153,7 @@ Checked on 2026-12-27.
 | greetd keeps a login whose greeter died | `client_handler` in the source of greetd 0.10.3 returns at the end of the connection without cancelling |
 | It gives the command to a shell | `worker` in the same |
 | It exits when the greeter ends without a session | `check_children` in the same |
-| cage returns the exit code of its program | `cleanup_primary_client` in the source of cage 0.3.1 |
+| cage returns the exit code of its program | `cleanup_primary_client` in the source of cage 0.3.1. If cage is told to end by a signal, it returns 0, but only greetd does that, when it ends itself |
 | Drawing takes 0.2 s for the background at 5120×1440, and 4 to 11 ms after that | `cargo run --release --example picture` |
 | cage allows a program to set the mode | The headless test. Its screen has no list of modes, so choosing from a list has only a unit test |
 | The password is gone from memory once it is sent | The headless test finds it while it is typed, and not while greetd is stopped before the answer |

@@ -26,7 +26,7 @@ RTX 3080 and an Odyssey G9.
 | Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it | M2 |
 | Screen | Picks the configured mode, since the G9 prefers a wrong one | M2 |
 | Fallback | tuigreet | M2 |
-| Power | F1 restarts and F2 shuts down, each only when pressed twice. A dim line at the bottom of the screen says so | M2 |
+| Keys | F1 restarts, F2 shuts down, and F3 changes to tuigreet, each only when pressed twice. A dim line at the bottom of the screen says so | M2 |
 
 ## Config
 
@@ -78,6 +78,7 @@ the login.
 
 - It takes letters as the keyboard has them, without dead keys or Compose. The keyboard
   layout is cage's, which is US unless `XKB_DEFAULT_LAYOUT` says otherwise.
+- Num Lock is off, so the digits of the keypad do nothing until it is pressed.
 - The session starts with the mode that zgreeter has set only if the compositor of the
   session keeps it. river does not, so `monitor.sh` still has to set it again.
 - The fallback has its own copy of the session command, in `zgreeter-session`.

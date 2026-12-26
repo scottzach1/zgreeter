@@ -70,6 +70,13 @@ fn main() -> Result<(), String> {
             },
         ),
         (
+            "text-login",
+            View {
+                power: Some(Power::TextLogin),
+                ..empty
+            },
+        ),
+        (
             "shut-down",
             View {
                 power: Some(Power::ShutDown),

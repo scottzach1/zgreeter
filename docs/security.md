@@ -12,11 +12,11 @@ password.
 | Getting in without the password | greetd asks PAM and starts the session as root. zgreeter has no say in it, and no privileges | #6 |
 | A login screen that was replaced with one that steals the password | The program, its script, config, picture, wallpaper and fonts belong to root, in `/usr/local/bin`, `/etc/greetd` and `/usr/share`. Never in the home folder. The programs that it starts have full paths | #11 |
 | The password in a log, a file or an argument | One type holds it, without `Debug` or `Display`. Errors contain only texts of our own and of PAM. It goes only to greetd's socket | #4, #6 |
-| The password left in memory | Its buffer never moves or grows, and is overwritten once sent, when cleared, and at the end. The same for the message to greetd | #4 |
+| The password left in memory | Its buffer never moves or grows, and is overwritten once sent, when cleared, and at the end. The same for the message to greetd. Single letters on their way into it are not overwritten | #4 |
 | The password in a core dump, or read by another program of the user `greeter` | The process cannot be dumped or traced | #6 |
 | Its length being seen | Accepted. The dots show it, as on the lock screen | |
 | Being locked out | tuigreet, and then a text login on another VT | #7 |
-| Shutting down by accident | Pressed twice, within five seconds | #8 |
+| Shutting down by accident | Pressed twice, within five seconds, and not at all in a trial | #8 |
 | Damaged or huge messages from greetd | Limits on size. Control characters are not drawn | #4, #6 |
 | A damaged picture or font | Limits on size, decoders without `unsafe` of our own, and files that only root can write | #3 |
 | Memory errors | No `unsafe` in zgreeter. libxkbcommon and cage are C | #2 |
