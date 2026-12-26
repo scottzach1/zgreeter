@@ -1,5 +1,5 @@
 # For trying zgreeter on VT 3, next to the real login:
-# sudo greetd --config /etc/greetd/zgreeter-trial.toml
+# sudo systemd-run --collect --unit zgreeter-trial greetd --config /etc/greetd/zgreeter-trial.toml
 [terminal]
 vt = 3
 

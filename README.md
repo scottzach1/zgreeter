@@ -5,7 +5,7 @@ looks like my lock screen: a blurred wallpaper, a clock, a picture, and one pass
 
 ## Status
 
-It logs in with the real greetd in a container, and has not been used on a real screen yet.
+It works in a virtual machine, and has not been used on a real screen yet.
 See [docs/scope.md](docs/scope.md), [docs/architecture.md](docs/architecture.md),
 [docs/code-layout.md](docs/code-layout.md) and [docs/security.md](docs/security.md).
 
@@ -29,13 +29,14 @@ which is for tuigreet.
 screen may go black:
 
 ```sh
-sudo greetd --config /etc/greetd/zgreeter-trial.toml
+sudo systemd-run --collect --unit zgreeter-trial greetd --config /etc/greetd/zgreeter-trial.toml
 ```
 
+Without `systemd-run` it would belong to your session, get no screen, and show only tuigreet.
 It shows up on VT 3. One wrong password should turn the box red. Not three, because PAM counts
 them and locks the account for ten minutes, also for sudo and the lock screen. The right one
-only shows a text for ten seconds, and F1 and F2 do nothing. Ctrl+Alt+F1 leads back, and Ctrl+C
-ends it.
+only shows a text for ten seconds, and F1 and F2 do nothing. Ctrl+Alt+F1 leads back, and this
+ends it: `sudo systemctl stop zgreeter-trial`
 
 **Then use it,** in `/etc/greetd/config.toml`, from the next start or logout:
 
@@ -46,8 +47,7 @@ user = "greeter"
 ```
 
 If something goes wrong, `journalctl -t zgreeter` says why, and Ctrl+Alt+F2 is a text login.
-Pressing F3 twice changes to tuigreet, even if the screen is black. To
-go back, put the old command into `config.toml`.
+Pressing F3 twice changes to tuigreet, even if the screen is black. To go back, put the old command into `config.toml`.
 
 ## Licence
 

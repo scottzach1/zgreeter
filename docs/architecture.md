@@ -134,6 +134,8 @@ screen, scaled to 2000 pixels, the background differs by 0.4 % (root mean square
 No smithay-client-toolkit, unlike in znip: it hands out typed text in ordinary strings,
 which stay in memory. Programs: `systemctl`, only for restarting and shutting down.
 
+Polkit has to run. Without it, logind refuses to restart, to shut down and to switch VTs.
+
 ## Testing
 
 | Level | What | When |
@@ -142,6 +144,7 @@ which stay in memory. Programs: `systemctl`, only for restarting and shutting do
 | Pictures | Every state drawn to a PNG with `cargo run --example picture` | When the look changes |
 | Headless | The real greetd, PAM, cage and tuigreet in a container, with a virtual keyboard. Also looks for the password in memory and in the log | Every change |
 | Fuzz | Config, greetd's messages | Once, in the review before daily use |
+| Virtual machine | systemd, logind, real modes, VTs, restarting. By hand, as a boot takes a minute | Before a release, and when the start or the mode changes |
 | Real session | The G9, NVIDIA, switching VTs | Before it replaces tuigreet |
 
 ## Verified
@@ -155,7 +158,12 @@ Checked on 2026-12-27.
 | It exits when the greeter ends without a session | `check_children` in the same |
 | cage returns the exit code of its program | `cleanup_primary_client` in the source of cage 0.3.1. If cage is told to end by a signal, it returns 0, but only greetd does that, when it ends itself |
 | Drawing takes 0.2 s for the background at 5120×1440, and 4 to 11 ms after that | `cargo run --release --example picture` |
-| cage allows a program to set the mode | The headless test. Its screen has no list of modes, so choosing from a list has only a unit test |
+| cage allows a program to set the mode | The headless test, and a virtual machine: from 1920×1080, which its screen prefers, to 2560×1080 from its list |
+| The mode, the letters and the picture come back after Ctrl+Alt+F2 and Ctrl+Alt+F1 | Virtual machine |
+| A login starts river on VT 1 as the user, and logging out leads back to zgreeter | Virtual machine |
+| F1 restarts, F2 shuts down, F3 leads to tuigreet, which logs in | Virtual machine |
+| tuigreet appears on VT 1 after a crash of zgreeter or cage, a mistake in the config, and without cage | Virtual machine |
+| The trial runs next to a session, which stays as it is. From a terminal it needs `systemd-run`, as logind gives no seat to a process that is in a session already | Virtual machine |
 | The password is gone from memory once it is sent | The headless test finds it while it is typed, and not while greetd is stopped before the answer |
 
 ## Risks
