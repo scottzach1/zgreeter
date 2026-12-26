@@ -1,0 +1,87 @@
+# Scope
+
+**Status:** proposed in #1. The decisions behind it are at the end.
+
+## Goal
+
+A login screen for greetd that looks like the lock screen, so that starting the computer
+and unlocking it feel the same. Built for one user on one machine: river with zbspwm, an
+RTX 3080 and an Odyssey G9.
+
+## Principles
+
+1. **greetd decides who gets in.** zgreeter only draws and passes on answers. A mistake in
+   it must never let anyone in without the password.
+2. **There is always a way to log in.** If zgreeter fails, tuigreet takes over.
+3. **The password goes to greetd and nowhere else,** and is forgotten as soon as it is sent.
+4. **Small.** It runs before anyone has logged in, so every part has to earn its place.
+5. **The lock screen is the reference.** hyprlock's own sizes, colours and blur.
+
+## What it does
+
+| Area | What | Milestone |
+|---|---|---|
+| Look | Blurred wallpaper, clock, picture, name, password box | M1 |
+| Login | Straight to the password. Wrong ones and messages from PAM are shown, and another try is possible | M2 |
+| Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it | M2 |
+| Screen | Picks the configured mode, since the G9 prefers a wrong one | M2 |
+| Fallback | tuigreet | M2 |
+| Power | F1 restarts and F2 shuts down, each only when pressed twice. A dim line at the bottom of the screen says so | M2 |
+
+## Config
+
+`/etc/greetd/zgreeter.toml`, next to greetd's own. `user` and `session` are required, and
+an unknown setting is an error.
+
+```toml
+user = "zaci"
+session = "river -no-xwayland"
+environment = ["XDG_SESSION_TYPE=wayland"]
+
+mode = "5120x1440@120"  # or the screen's own choice, without this line
+wallpaper = "/usr/share/backgrounds/falseWallpaper.png"
+picture = "/etc/greetd/zgreeter.png"
+
+clock_font = "/usr/share/fonts/TTF/FiraCodeNerdFont-Regular.ttf"
+font = "/usr/share/fonts/TTF/DejaVuSans.ttf"
+italic_font = "/usr/share/fonts/TTF/DejaVuSans-Oblique.ttf"
+
+# Catppuccin Mocha, with the names from hyprlock-mocha.conf
+[colors]
+accent = "#cba6f7"
+base = "#1e1e2e"
+text = "#cdd6f4"
+clock = "#cdd6f4"
+user = "#a6adc8"
+red = "#f38ba8"
+green = "#a6e3a1"
+```
+
+These are the defaults, except for the first four and `picture`. A wallpaper, picture or
+font that cannot be read is left out or replaced, with a line in the log, and does not stop
+the login.
+
+## Out of scope
+
+| Not doing | Instead |
+|---|---|
+| Choosing a user or a session | The config. tuigreet, for anything unusual |
+| Light mode | Not for now. The light wallpaper and darkman's state are in the home folder, which the greeter cannot read |
+| Logging in without a password | Not planned |
+| Fingerprints and smartcards | Whatever PAM asks is shown, but nothing is made for them |
+| Several monitors | There is one here. More should work, but are not tested |
+| A mouse pointer, on-screen keyboard, screen reader | tuigreet has none of these either |
+| Pictures other than PNG | Convert them |
+| Packaging | Not for now |
+
+## Decisions
+
+Proposed in #1. Numbers 1 to 3 were agreed with the user beforehand.
+
+1. **One user,** from the config.
+2. **Dark all day** in the first version.
+3. **tuigreet stays installed** as the fallback.
+4. **cage** is the compositor, see [architecture](architecture.md#compositor).
+5. **Keys instead of buttons** for restarting and shutting down, as the lock screen has no
+   buttons either, and then zgreeter needs no pointer.
+6. **Audience:** personal, as for zbspwm.
