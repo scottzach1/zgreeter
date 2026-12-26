@@ -1,6 +1,6 @@
 # Code layout
 
-**Status:** proposed in #1. [Architecture](architecture.md) says what the parts do and why.
+**Status:** proposed in #1, and built. [Architecture](architecture.md) says what the parts do and why.
 This says where the code goes, what passes between the parts, and the order of work.
 
 ## Files
@@ -24,25 +24,25 @@ crates/zgreeter/src/
   greetd.rs               the socket
   programs.rs             the only place that starts programs
 
-crates/zgreeter/examples/ picture: every state as a PNG, and a stand-in for greetd
-dist/                     zgreeter-session, and an example of the config
-dev/headless.sh           the whole program in a private cage
+crates/zgreeter/examples/ picture: every state as a PNG
+dist/                     what is installed: zgreeter-session and the configs
+dev/headless.sh           the whole program with the real greetd, in containers
 ```
 
 ## Types that hold it together
 
 ```rust
 // core::login
-enum Event { Key(Key), Response(Response), Tick }
-enum Key { Letter(char), Backspace, Clear, Enter, Restart, ShutDown }
+enum Event { Key(Key), CapsLock(bool), Response(Response), PowerFailed, Tick }
+enum Key { Letter(char), Backspace, Clear, Enter, Power(Power) }
 enum Effect {
     Send(Request),
-    Finished,                       // the session is scheduled, so exit
-    Restart, ShutDown,
+    Finish,                         // the session is scheduled, so exit
+    Power(Power),
 }
 impl Login {
-    fn handle(&mut self, event: Event, now: Millis) -> Vec<Effect>;
-    fn deadline(&self) -> Option<Millis>;
+    fn handle(&mut self, event: Event, now: u64) -> Vec<Effect>;     // milliseconds
+    fn deadline(&self) -> Option<u64>;
     fn view(&self) -> View<'_>;
 }
 
@@ -55,8 +55,8 @@ enum Content<'a> { Prompt(&'a str), Dots(usize), Text(&'a str) }
 struct Secret { bytes: Box<[u8; 1024]>, length: usize }
 ```
 
-`Request` writes itself into a buffer of the same kind as `Secret`, so that the message to
-greetd is cleared too.
+`Request` writes itself into a buffer that is large enough from the start and is overwritten
+afterwards, so that the message to greetd leaves nothing behind either.
 
 ## Errors
 
@@ -71,8 +71,5 @@ Each line is a pull request. They are reviewed and merged one after the other.
 |---|---|---|
 | Checks, rules and CI | #2 | `dev/check.sh` |
 | Config, layout and drawing | #3, #4 | Pictures of every state, **for approval** |
-| Messages, secret and login in `core` | #4 | Tests only |
-| Window, keyboard, mode | #5 | It shows in cage |
-| greetd, power | #6, #8 | Logging in |
-| Fallback and headless tests | #7, #9 | |
+| Messages, secret, login, window, keyboard, greetd, power, fallback, headless tests | #4 to #9 | Logging in, in a container |
 | Security review | #10 | Ready to install, which is #11 |

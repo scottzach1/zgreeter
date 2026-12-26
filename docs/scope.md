@@ -74,6 +74,14 @@ the login.
 | Pictures other than PNG | Convert them |
 | Packaging | Not for now |
 
+## Known limits
+
+- It takes letters as the keyboard has them, without dead keys or Compose. The keyboard
+  layout is cage's, which is US unless `XKB_DEFAULT_LAYOUT` says otherwise.
+- The session starts with the mode that zgreeter has set only if the compositor of the
+  session keeps it. river does not, so `monitor.sh` still has to set it again.
+- The fallback has its own copy of the session command, in `zgreeter-session`.
+
 ## Decisions
 
 Proposed in #1. Numbers 1 to 3 were agreed with the user beforehand.

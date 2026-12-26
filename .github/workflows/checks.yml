@@ -27,4 +27,5 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install --yes libxkbcommon-dev
       - run: dev/check.sh

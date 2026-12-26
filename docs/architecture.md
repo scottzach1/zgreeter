@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** proposed in #1. Details may change as M2 tests the assumptions.
+**Status:** proposed in #1, and built. Not yet used on real hardware.
 
 ## Shape
 
@@ -59,18 +59,19 @@ zgreeter only uses common protocols, so another compositor would do as well.
 
 | greetd says | zgreeter |
 |---|---|
-| Starting | Sends `create_session` with the user |
+| Starting | Sends `cancel_session`, in case a greeter before it crashed, and then `create_session` with the user |
 | `auth_message` `secret` or `visible` | Waits for an answer in the box. "Password:" shows as on the lock screen, anything else as PAM wrote it |
 | `auth_message` `info` or `error` | Shows it below the box and confirms it at once |
 | `error` `auth_error` | Turns the box red, sends `cancel_session`, and starts again |
 | `error` `error` | The same, with its description |
 | `success` after the questions | Sends `start_session` |
 | `success` after that | Exits with 0. greetd starts the session once the greeter is gone |
+| `error` before anything was asked, such as for a locked account | Cancels, and waits for Enter. Trying at once could go on forever |
 | Closes the socket | Exits with an error. greetd is gone, and systemd starts it again |
 
 Cancelling is needed because greetd keeps a login that failed and refuses the next one.
 
-What was typed while PAM is checking is kept out, as hyprlock does.
+What is typed while PAM is checking is ignored.
 
 greetd joins the session command with spaces and gives it to `/bin/sh`, after loading
 `/etc/profile` and `~/.profile`. So `session` is one string and works as in a shell.
@@ -84,18 +85,21 @@ greetd joins the session command with spaces and gives it to `/bin/sh`, after lo
 | cage or zgreeter cannot start | tuigreet |
 | zgreeter crashes, also during a login | tuigreet, after the half-finished login is cancelled |
 | No window appears within ten seconds | zgreeter exits with an error, so tuigreet |
-| It hangs, or the screen stays black | Ctrl+Alt+F2 gives a text login, as `cage -s` allows it |
+| zgreeter hangs, or the screen stays black | Ctrl+Alt+F2 gives a text login, as `cage -s` allows it |
+| cage hangs | Nothing notices it, and it is also what switches VTs. ssh, or the power button |
+| cage crashes after a login that worked | tuigreet shows up for up to five seconds. Then greetd ends it and starts the session |
 | tuigreet fails as well | greetd exits, and systemd starts it again, up to five times in 30 seconds. Then Ctrl+Alt+F2 |
 
 **The half-finished login.** If a greeter dies, greetd 0.10.3 does not cancel the login that
 it had begun, and would tell tuigreet that one is already being configured.
-`zgreeter-session` therefore runs `zgreeter --cancel` first. #7 tests all of these.
+`zgreeter-session` therefore runs `zgreeter --cancel` first. `dev/headless.sh` tests crashes of
+both, a config with a mistake, and a missing cage. The others are not tested.
 
 ## Drawing
 
-Everything is drawn on the CPU into shared memory. The background is made once. After that
-only the middle and the bottom line are drawn again, when something changes, so there are no
-frames to keep up with at 120 Hz.
+Everything is drawn on the CPU into shared memory. The background is made once for each size.
+After that only the middle and the bottom line are drawn again, when something changes, so
+there are no frames to keep up with at 120 Hz.
 
 The buffer is written through its file descriptor and not mapped, which would need
 `unsafe`.
@@ -135,8 +139,7 @@ which stay in memory. Programs: `systemctl`, only for restarting and shutting do
 |---|---|---|
 | Unit | `core`: every order of events, config, damaged messages, clearing the secret | Every change |
 | Pictures | Every state drawn to a PNG with `cargo run --example picture` | When the look changes |
-| Headless | A real cage, with a stand-in for greetd and a virtual keyboard | Every change |
-| Fallback | Every line of the table above | M2 |
+| Headless | The real greetd, PAM, cage and tuigreet in a container, with a virtual keyboard. Also looks for the password in memory and in the log | Every change |
 | Fuzz | Config, greetd's messages | Once, in the review before daily use |
 | Real session | The G9, NVIDIA, switching VTs | Before it replaces tuigreet |
 
@@ -151,7 +154,8 @@ Checked on 2026-12-27.
 | It exits when the greeter ends without a session | `check_children` in the same |
 | cage returns the exit code of its program | `cleanup_primary_client` in the source of cage 0.3.1 |
 | Drawing takes 0.2 s for the background at 5120×1440, and 4 to 11 ms after that | `cargo run --release --example picture` |
-| cage allows a program to set the mode | The mock-up of ReGreet did, in a headless cage |
+| cage allows a program to set the mode | The headless test. Its screen has no list of modes, so choosing from a list has only a unit test |
+| The password is gone from memory once it is sent | The headless test finds it while it is typed, and not while greetd is stopped before the answer |
 
 ## Risks
 

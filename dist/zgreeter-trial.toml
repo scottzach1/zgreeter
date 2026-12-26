@@ -1,0 +1,8 @@
+# For trying zgreeter on VT 3, next to the real login:
+# sudo greetd --config /etc/greetd/zgreeter-trial.toml
+[terminal]
+vt = 3
+
+[default_session]
+command = "/usr/local/bin/zgreeter-session --trial"
+user = "greeter"
