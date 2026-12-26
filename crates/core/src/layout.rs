@@ -4,6 +4,7 @@
 //! the middle of the thing.
 
 pub const CLOCK_POINTS: f32 = 64.0;
+pub const CLOCK_UP: f32 = 292.0;
 pub const NAME_POINTS: f32 = 18.0;
 pub const NAME_UP: f32 = 80.0;
 
@@ -17,7 +18,9 @@ pub const DOT: f32 = 12.0;
 /// A fifth of a dot, without the fraction.
 pub const DOT_GAP: f32 = 2.0;
 
+/// Between the name and the clock, so the clock is higher than on the lock screen.
 pub const PICTURE: f32 = 128.0;
+pub const PICTURE_UP: f32 = 172.0;
 
 pub const MESSAGE_POINTS: f32 = 12.0;
 /// Below the box, to the top of the first line.
@@ -29,38 +32,17 @@ pub const POWER_POINTS: f32 = 10.0;
 /// From the bottom of the screen to the middle of the line.
 pub const POWER_BOTTOM: f32 = 40.0;
 
+/// All that ever changes is in here, and below in `POWER_AREA`, so nothing else is drawn
+/// again. From the middle of the screen: half the width, up, and down.
+pub const MIDDLE_AREA: (f32, f32, f32) = (340.0, 360.0, 150.0);
+/// Half the width, and the height from the bottom of the screen.
+pub const POWER_AREA: (f32, f32) = (340.0, 80.0);
+
 /// hyprlock's defaults for a background with blur.
 pub const CONTRAST: f32 = 0.8917;
 pub const BRIGHTNESS: f32 = 0.8172;
 /// The standard deviation, in pixels, of what its blur does with size 6 in 2 passes.
 pub const BLUR: f32 = 12.2;
-
-/// Two suggestions, until one is chosen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    /// Everything else stays where the lock screen has it.
-    AboveClock,
-    /// Between the clock and the name, so the clock moves up.
-    AboveName,
-}
-
-impl Place {
-    #[must_use]
-    pub fn picture_up(self) -> f32 {
-        match self {
-            Self::AboveClock => 262.0,
-            Self::AboveName => 172.0,
-        }
-    }
-
-    #[must_use]
-    pub fn clock_up(self) -> f32 {
-        match self {
-            Self::AboveClock => 140.0,
-            Self::AboveName => 292.0,
-        }
-    }
-}
 
 /// The left edge of each dot from the left edge of the box. If there are too many, the last
 /// ones stay in view.

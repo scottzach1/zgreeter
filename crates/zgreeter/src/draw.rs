@@ -31,6 +31,15 @@ impl Rect {
     }
 }
 
+/// Whole pixels, without `right` and `bottom` themselves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Area {
+    pub left: usize,
+    pub top: usize,
+    pub right: usize,
+    pub bottom: usize,
+}
+
 /// Red, green, blue and alpha, with the colours already multiplied by alpha.
 pub struct Picture {
     width: usize,
@@ -157,6 +166,8 @@ pub struct Canvas {
     pub width: usize,
     pub height: usize,
     pub pixels: Vec<[u8; 4]>,
+    /// Nothing is drawn outside of it.
+    pub clip: Area,
 }
 
 impl Canvas {
@@ -166,6 +177,20 @@ impl Canvas {
             width,
             height,
             pixels: vec![[blue, green, red, 255]; width * height],
+            clip: Area {
+                left: 0,
+                top: 0,
+                right: width,
+                bottom: height,
+            },
+        }
+    }
+
+    /// Takes one area from another canvas of the same size.
+    pub fn restore(&mut self, from: &Self, area: Area) {
+        for y in area.top..area.bottom {
+            let row = y * self.width + area.left..y * self.width + area.right;
+            self.pixels[row.clone()].copy_from_slice(&from.pixels[row]);
         }
     }
 
@@ -178,13 +203,15 @@ impl Canvas {
 
     /// Calls `alpha` for the middle of every pixel in `rect`, and blends `colour` by that.
     fn paint(&mut self, rect: Rect, mut colour: impl FnMut(usize, usize) -> ([f32; 3], f32)) {
-        let clamp = |value: f32, most: usize| (value.max(0.0) as usize).min(most);
-        for y in
-            clamp(rect.y.floor(), self.height)..clamp((rect.y + rect.height).ceil(), self.height)
+        let clip = self.clip;
+        let clamp =
+            |value: f32, least: usize, most: usize| (value.max(0.0) as usize).clamp(least, most);
+        let columns = clamp(rect.x.floor(), clip.left, clip.right)
+            ..clamp((rect.x + rect.width).ceil(), clip.left, clip.right);
+        for y in clamp(rect.y.floor(), clip.top, clip.bottom)
+            ..clamp((rect.y + rect.height).ceil(), clip.top, clip.bottom)
         {
-            for x in
-                clamp(rect.x.floor(), self.width)..clamp((rect.x + rect.width).ceil(), self.width)
-            {
+            for x in columns.clone() {
                 let (colour, alpha) = colour(x, y);
                 if alpha > 0.0 {
                     self.blend(x, y, colour, alpha.min(1.0));
@@ -238,8 +265,8 @@ impl Canvas {
                 let x = bounds.min.x as i64 + i64::from(glyph_x);
                 let y = bounds.min.y as i64 + i64::from(glyph_y);
                 if let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
-                    && x < self.width
-                    && y < self.height
+                    && (self.clip.left..self.clip.right).contains(&x)
+                    && (self.clip.top..self.clip.bottom).contains(&y)
                 {
                     self.blend(x, y, colour, alpha.min(1.0));
                 }

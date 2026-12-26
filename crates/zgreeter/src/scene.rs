@@ -2,15 +2,14 @@
 
 use zgreeter_core::{
     config::{Colour, Config},
-    layout::{self, Place},
+    layout,
     view::{BoxState, Content, Power, View},
 };
 
-use crate::draw::{Canvas, Font, Picture, Rect};
+use crate::draw::{Area, Canvas, Font, Picture, Rect};
 
 pub struct Scene {
     config: Config,
-    place: Place,
     background: Canvas,
     picture: Option<Picture>,
     clock_font: Option<Font>,
@@ -23,7 +22,6 @@ impl Scene {
     /// the reasons.
     pub fn new(
         config: Config,
-        place: Place,
         (width, height): (usize, usize),
         mut complain: impl FnMut(String),
     ) -> Self {
@@ -46,42 +44,72 @@ impl Scene {
             italic_font: font(&config.italic_font),
             picture,
             background,
-            place,
             config,
         }
     }
 
-    /// `clock` is the time as it should be shown.
+    /// To draw on, again and again.
     #[must_use]
-    pub fn draw(&self, view: &View, clock: &str) -> Canvas {
-        let colours = &self.config.colors;
-        let mut canvas = self.background.clone();
-        let middle = canvas.height as f32 / 2.0;
+    pub fn canvas(&self) -> Canvas {
+        self.background.clone()
+    }
 
+    /// The only parts that `draw` changes.
+    #[must_use]
+    pub fn areas(&self) -> [Area; 2] {
+        let (width, height) = (self.background.width, self.background.height);
+        let area = |half_width: f32, top: f32, bottom: f32| Area {
+            left: (width / 2).saturating_sub(half_width as usize),
+            top: (top.max(0.0) as usize).min(height),
+            right: (width / 2 + half_width as usize).min(width),
+            bottom: (bottom.max(0.0) as usize).min(height),
+        };
+        let middle = height as f32 / 2.0;
+        let (half_width, up, down) = layout::MIDDLE_AREA;
+        let (power_width, power_height) = layout::POWER_AREA;
+        [
+            area(half_width, middle - up, middle + down),
+            area(power_width, height as f32 - power_height, height as f32),
+        ]
+    }
+
+    /// `clock` is the time as it should be shown.
+    pub fn draw(&self, canvas: &mut Canvas, view: &View, clock: &str) {
+        let areas = self.areas();
+        for area in areas {
+            canvas.restore(&self.background, area);
+        }
+        canvas.clip = areas[0];
+        self.draw_middle(canvas, view, clock);
+        canvas.clip = areas[1];
+        self.draw_power(canvas, view);
+    }
+
+    fn draw_middle(&self, canvas: &mut Canvas, view: &View, clock: &str) {
+        let colours = &self.config.colors;
+        let middle = canvas.height as f32 / 2.0;
         if let Some(picture) = &self.picture {
             let size = (layout::PICTURE, layout::PICTURE);
-            canvas.picture(centred(&canvas, size, self.place.picture_up()), picture);
+            canvas.picture(centred(canvas, size, layout::PICTURE_UP), picture);
         }
-        let clock_y = middle - self.place.clock_up();
-        self.clock_font().label(
-            &mut canvas,
-            layout::CLOCK_POINTS,
-            clock_y,
-            clock,
-            colours.clock,
-        );
+        let clock_y = middle - layout::CLOCK_UP;
+        self.clock_font()
+            .label(canvas, layout::CLOCK_POINTS, clock_y, clock, colours.clock);
         let name_y = middle - layout::NAME_UP;
         self.font().label(
-            &mut canvas,
+            canvas,
             layout::NAME_POINTS,
             name_y,
             &self.config.user,
             colours.user,
         );
 
-        self.draw_box(&mut canvas, view);
-        self.draw_message(&mut canvas, view);
+        self.draw_box(canvas, view);
+        self.draw_message(canvas, view);
+    }
 
+    fn draw_power(&self, canvas: &mut Canvas, view: &View) {
+        let colours = &self.config.colors;
         let (text, colour) = match view.power {
             None => ("F1  Restart     F2  Shut down", colours.user),
             Some(Power::Restart) => ("Press F1 again to restart", colours.text),
@@ -89,8 +117,7 @@ impl Scene {
         };
         let bottom = canvas.height as f32 - layout::POWER_BOTTOM;
         self.font()
-            .label(&mut canvas, layout::POWER_POINTS, bottom, text, colour);
-        canvas
+            .label(canvas, layout::POWER_POINTS, bottom, text, colour);
     }
 
     fn draw_box(&self, canvas: &mut Canvas, view: &View) {

@@ -7,7 +7,6 @@ use std::{fs::File, io::BufWriter, path::Path};
 use zgreeter::{draw::Canvas, scene::Scene};
 use zgreeter_core::{
     config::Config,
-    layout::Place,
     view::{BoxState, Content, Power, View},
 };
 
@@ -78,22 +77,15 @@ fn main() -> Result<(), String> {
             },
         ),
     ];
-    for (name, place) in [
-        ("above-clock", Place::AboveClock),
-        ("above-name", Place::AboveName),
-    ] {
+    let start = std::time::Instant::now();
+    let scene = Scene::new(config, size, |error| eprintln!("{error}"));
+    println!("background: {:?}", start.elapsed());
+    let mut canvas = scene.canvas();
+    for (name, view) in &views {
         let start = std::time::Instant::now();
-        let scene = Scene::new(config.clone(), place, size, |error| eprintln!("{error}"));
-        println!("{name}: background in {:?}", start.elapsed());
-        for (state, view) in &views {
-            let start = std::time::Instant::now();
-            let canvas = scene.draw(view, "11:18");
-            println!("{state}: {:?}", start.elapsed());
-            save(
-                &canvas,
-                &Path::new(folder).join(format!("{name}-{state}.png")),
-            )?;
-        }
+        scene.draw(&mut canvas, view, "11:18");
+        println!("{name}: {:?}", start.elapsed());
+        save(&canvas, &Path::new(folder).join(format!("{name}.png")))?;
     }
     Ok(())
 }
