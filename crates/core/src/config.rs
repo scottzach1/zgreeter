@@ -57,6 +57,21 @@ impl TryFrom<String> for Mode {
     }
 }
 
+impl Mode {
+    /// Which of the modes of a screen to use: the right size, and the highest rate that is not
+    /// above the wanted one. Screens say 119.999 and mean 120, so there is some room.
+    /// `modes` has the width, the height and the rate in millihertz.
+    #[must_use]
+    pub fn choose(self, modes: &[(u32, u32, u32)]) -> Option<usize> {
+        let most = self.hertz.map_or(u32::MAX, |hertz| hertz * 1000 + 999);
+        let fits = |&(width, height, rate): &(u32, u32, u32)| {
+            (width, height) == (self.width, self.height) && rate <= most
+        };
+        let modes = modes.iter().enumerate().filter(|(_, mode)| fits(mode));
+        modes.max_by_key(|(_, mode)| mode.2).map(|(index, _)| index)
+    }
+}
+
 /// Catppuccin Mocha, with the names that hyprlock's config uses.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -172,6 +187,22 @@ mod tests {
             ..example
         };
         assert_eq!(rest, defaults, "the example shows the defaults");
+    }
+
+    #[test]
+    fn chooses_the_mode() {
+        let modes = [
+            (3840, 1080, 119_974),
+            (5120, 1440, 59_977),
+            (5120, 1440, 119_999),
+            (5120, 1440, 239_761),
+        ];
+        let choose = |text: &str| Mode::try_from(text.to_owned()).unwrap().choose(&modes);
+        assert_eq!(choose("5120x1440@120"), Some(2));
+        assert_eq!(choose("5120x1440"), Some(3));
+        assert_eq!(choose("5120x1440@60"), Some(1));
+        assert_eq!(choose("5120x1440@50"), None);
+        assert_eq!(choose("1920x1080"), None);
     }
 
     #[test]
