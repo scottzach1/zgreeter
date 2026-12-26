@@ -10,5 +10,12 @@ workspace = true
 
 [dependencies]
 ab_glyph = "0.2"
+# The system's time zone only. Nothing is bundled.
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 png = "0.18"
+rustix = { version = "1", features = ["event", "fs", "process", "shm"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+xkbcommon = { version = "0.9", default-features = false }
 zgreeter-core = { path = "../core" }
