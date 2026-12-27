@@ -56,8 +56,7 @@ automatically against the real `greetd`, PAM, `cage` and `tuigreet` in container
 hand in a virtual machine.
 
 - Only Arch Linux has been tested, with `greetd` 0.10.3 and `cage` 0.3.1.
-- The package is for Arch on x86_64, and is not in a repository, so `pacman -Syu` does not
-  update it.
+- The package is only for Arch on x86_64, and you [update it yourself](#updating).
 - The keyboard layout is US unless you [set another one](#configure). Dead keys and Compose
   do not work. Num Lock starts off, so press it before you use the keypad.
 - Several monitors have not been tested.
@@ -89,12 +88,12 @@ as described below.
 
 To build the same package yourself, clone the repository and run `makepkg -si` in `dist/arch`.
 
-If you installed an earlier copy by hand, follow
-[Moving from a build by hand](#moving-from-a-build-by-hand) instead of the steps below.
-
 Optionally, install a PNG user picture as `/etc/greetd/zgreeter.png` with
 `sudo install -m 644 /path/to/picture.png /etc/greetd/zgreeter.png`. Pictures and fonts for
-zgreeter must be writable only by `root`, as everything else that it uses.
+zgreeter must be writable only by `root`, like everything else it uses.
+
+If you installed an earlier copy by hand, go on with
+[Moving from a build by hand](#moving-from-a-build-by-hand). Otherwise, go on here.
 
 ### Configure
 
@@ -169,7 +168,8 @@ If you have another display manager, such as GDM, SDDM or ly, disable it with
 `sudo systemctl disable NAME`. `systemctl status display-manager` shows its name. Changing
 from another display manager has not been tested.
 
-Then enable `greetd`, which is disabled on a fresh Arch install:
+Then enable `greetd`, which is disabled on a fresh Arch install. Until you do, there is only a
+text login after a restart if you have disabled another display manager:
 
 ```sh
 sudo systemctl enable greetd
@@ -219,14 +219,16 @@ them first, there is no login screen after a restart.
 
 1. Install the package. pacman keeps your `/etc/greetd/zgreeter.toml`, and puts the example
    next to it as `zgreeter.toml.pacnew`, which you can delete.
-2. Take the new config of the trial, as the old one starts the old copy:
+2. If pacman said that it installed a `zgreeter-trial.toml.pacnew`, use that one, as the old
+   one starts the old copy:
 
    ```sh
    sudo mv /etc/greetd/zgreeter-trial.toml.pacnew /etc/greetd/zgreeter-trial.toml
    ```
 3. In `/etc/greetd/config.toml`, change `/usr/local/bin/zgreeter-session` to
    `/usr/bin/zgreeter-session`.
-4. Restart, and log in.
+4. Check that `Ctrl+Alt+F2` gives you a text login, in case there is a typo in the path. Then
+   restart, and log in.
 5. Delete the old copies:
 
    ```sh
@@ -239,8 +241,7 @@ Put the old `greetd` config back **first** — without that, there is no login s
 restart. Then remove the package:
 
 ```sh
-sudo mv /etc/greetd/config.toml.before-zgreeter /etc/greetd/config.toml
-sudo pacman -R zgreeter
+sudo mv /etc/greetd/config.toml.before-zgreeter /etc/greetd/config.toml && sudo pacman -R zgreeter
 ```
 
 Do not use `pacman -Rs` if you still log in with `greetd` or `tuigreet`, as it can remove

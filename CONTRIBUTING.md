@@ -67,9 +67,9 @@ sudo pacman -S --needed git base-devel rust libxkbcommon greetd cage greetd-tuig
 ```
 
 The scripts in `dist/` expect systemd, a user named `greeter`, and `cage`, `tuigreet`,
-`greetd`, `pkill` and `chvt` in `/usr/bin`. Everything must belong to `root` and be writable
-only by `root`, never in a home directory. Otherwise any program running as your normal user
-could swap it for one that steals the password.
+`greetd`, `pkill` and `chvt` in `/usr/bin`. Everything that `greeter` runs or reads must
+belong to `root` and be writable only by `root`, never in a home directory. Otherwise any
+program running as your normal user could swap it for one that steals the password.
 
 ```sh
 cargo build --release --locked
@@ -203,7 +203,7 @@ only accepts commits on which `checks` and `tests` have passed.
 2. Once that is on `main`, push a signed tag `vX.Y.Z`, and publish a release with the notes.
 3. The `package` workflow builds the package, installs it in a clean container, and adds it
    to the release. Check that the download in the README works, which can take a minute.
-   Release notes link to the version, as `latest` will be another one later.
+   The download link in the notes names the version, as `latest` will be another one later.
 
 If an update of Arch breaks the package, raise `pkgrel`, and start the workflow by hand with
 the same tag.
