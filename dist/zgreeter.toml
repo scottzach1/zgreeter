@@ -1,7 +1,14 @@
-# See docs/scope.md of zgreeter for all settings.
-user = "zaci"
-session = "river -no-xwayland"
+# See docs/scope.md of zgreeter for all settings. The first two are needed. While they are
+# empty, tuigreet shows up instead of zgreeter.
+
+# Your login name.
+user = ""
+# The command that starts your session, such as "sway".
+session = ""
 environment = ["XDG_SESSION_TYPE=wayland"]
 
-mode = "5120x1440@120"
-picture = "/etc/greetd/zgreeter.png"
+# Without a mode, the screen chooses.
+#mode = "1920x1080@60"
+# PNG files that the user greeter can read, so not in a home folder.
+#wallpaper = "/usr/share/backgrounds/wallpaper.png"
+#picture = "/etc/greetd/zgreeter.png"

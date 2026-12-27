@@ -211,9 +211,9 @@ case $part in
 		kill -"${part#*-}" "$(pgrep -x "${part%%-*}")"
 		tuigreet_logs_in
 		;;
-	# A mistake in the config.
+	# The config as it is installed, before anybody has filled it in.
 	config)
-		echo "sesion = 1" >>/etc/greetd/zgreeter.toml
+		cp dist/zgreeter.toml /etc/greetd/zgreeter.toml
 		start
 		tuigreet_logs_in
 		;;

@@ -109,15 +109,14 @@ Optionally, install a PNG user picture as `/etc/greetd/zgreeter.png` with
 
 ### Configure
 
-`dist/zgreeter.toml` holds the author's own values and **must** be changed in
-`/etc/greetd/zgreeter.toml`:
+Fill in `user` and `session` in `/etc/greetd/zgreeter.toml`. While they are empty, `tuigreet`
+shows up instead of zgreeter. The rest is optional:
 
 - `user`: your login user name.
 - `session`: the command that starts your session, for example `"sway"`.
 - `environment`: environment variables passed to the session, for example
   `["XDG_SESSION_TYPE=wayland"]`.
-- `mode`: display resolution and refresh rate; delete this line to keep the screen's own
-  choice.
+- `mode`: display resolution and refresh rate. Without it, the screen chooses.
 - `wallpaper` and `picture`: PNG files that the `greeter` user can read, so not inside a
   home directory. If one is missing, the login still works: without a wallpaper the
   background is a plain dark colour.
