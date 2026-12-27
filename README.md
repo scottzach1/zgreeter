@@ -39,7 +39,7 @@ if anything goes wrong.
 - **Automatic fallback to tuigreet:** if `cage` or `zgreeter` fails to start, crashes, or
   cannot show a window within ten seconds, `zgreeter-session` cancels any half-finished
   login and starts `tuigreet`.
-- **Trial mode:** `dist/zgreeter-trial` lets you test zgreeter on VT 3 from a running
+- **Trial mode:** `zgreeter-trial` lets you test zgreeter on VT 3 from a running
   session without changing your real login.
 
 <p align="center">
@@ -56,7 +56,8 @@ automatically against the real `greetd`, PAM, `cage` and `tuigreet` in container
 hand in a virtual machine.
 
 - Only Arch Linux has been tested, with `greetd` 0.10.3 and `cage` 0.3.1.
-- There is no package. You build it from source.
+- The package is for Arch on x86_64, and is not in a repository, so `pacman -Syu` does not
+  update it.
 - The keyboard layout is US unless you [set another one](#configure). Dead keys and Compose
   do not work. Num Lock starts off, so press it before you use the keypad.
 - Several monitors have not been tested.
@@ -69,43 +70,31 @@ not defend against.
 
 ## Requirements
 
-Only Arch Linux is tested. Packages needed there:
+- **Arch Linux on x86_64.** Nothing else is tested. On other distributions you have to
+  [build it by hand](CONTRIBUTING.md#installing-by-hand).
+- **A graphics driver that can run a Wayland compositor.**
 
-- **To build:** `git`, `base-devel`, `rust` (`rustup` with current stable Rust also works),
-  `libxkbcommon`.
-- **To run:** `greetd`, `cage`, `greetd-tuigreet`, `polkit` (required by `logind` for
-  restarting, shutting down, and switching VTs).
-- **For the default fonts:** `ttf-dejavu`, `ttf-firacode-nerd`.
-
-```sh
-sudo pacman -S --needed git base-devel rust libxkbcommon greetd cage greetd-tuigreet polkit ttf-dejavu ttf-firacode-nerd
-```
-
-On other distributions, package names, paths, and the greeter user name can differ. The
-scripts in `dist/` expect systemd, a user named `greeter`, and `cage`, `tuigreet`, `greetd`,
-`pkill` and `chvt` in `/usr/bin`.
-
-Keep `tuigreet` installed, because it takes over if zgreeter fails.
+The package installs the rest, such as `greetd`, `cage`, the default fonts, and `tuigreet`,
+which takes over if zgreeter fails.
 
 ## Installing
 
-Everything zgreeter uses — the program, wrapper script, config, wallpaper, picture, and
-fonts — must belong to `root` and be writable only by `root`, and must never live in a home
-directory. Otherwise any program running as your normal user could swap it for one that
-steals the password.
-
-Clone, build, and install:
-
 ```sh
-git clone https://github.com/scottzach1/zgreeter
-cd zgreeter
-cargo build --release --locked
-sudo install -m 755 -t /usr/local/bin target/release/zgreeter dist/zgreeter-session
-sudo install -m 644 -t /etc/greetd dist/zgreeter.toml dist/zgreeter-trial.toml
+curl -fLO https://github.com/scottzach1/zgreeter/releases/latest/download/zgreeter-x86_64.pkg.tar.zst
+sudo pacman -U zgreeter-x86_64.pkg.tar.zst
 ```
 
+This does not change your login yet. You configure zgreeter, try it, and then switch to it,
+as described below.
+
+To build the same package yourself, clone the repository and run `makepkg -si` in `dist/arch`.
+
+If you installed an earlier copy by hand, follow
+[Moving from a build by hand](#moving-from-a-build-by-hand) instead of the steps below.
+
 Optionally, install a PNG user picture as `/etc/greetd/zgreeter.png` with
-`sudo install -m 644 /path/to/picture.png /etc/greetd/zgreeter.png`.
+`sudo install -m 644 /path/to/picture.png /etc/greetd/zgreeter.png`. Pictures and fonts for
+zgreeter must be writable only by `root`, as everything else that it uses.
 
 ### Configure
 
@@ -144,7 +133,7 @@ This shows zgreeter without changing your real login. Save your work first, as t
 may go black. Run it from your session, with VT 3 free:
 
 ```sh
-sudo dist/zgreeter-trial
+sudo zgreeter-trial
 ```
 
 It shows up on VT 3. Your session comes back by itself after the right password, or after
@@ -172,7 +161,7 @@ Then set `[default_session]` in `/etc/greetd/config.toml`:
 
 ```toml
 [default_session]
-command = "/usr/local/bin/zgreeter-session"
+command = "/usr/bin/zgreeter-session"
 user = "greeter"
 ```
 
@@ -210,27 +199,53 @@ If you had another display manager, run `sudo systemctl disable greetd` and
 
 ### Updating
 
-From the repository directory, pull, rebuild, and reinstall the two programs in
-`/usr/local/bin`:
+Download the newest package and install it with the two commands from
+[Installing](#installing). `pacman -Syu` does not do it. Your settings stay: if the example
+config has changed, pacman puts the new one next to yours as `zgreeter.toml.pacnew`. The
+update takes effect on the next login screen.
 
-```sh
-git pull
-cargo build --release --locked
-sudo install -m 755 -t /usr/local/bin target/release/zgreeter dist/zgreeter-session
+zgreeter is not on the AUR. An AUR helper such as `paru` or `yay` looks there by name, so it
+could offer you somebody else's package as an update if that name ever appears. To rule that
+out, add this under `[options]` in `/etc/pacman.conf`. `pacman -U` still updates zgreeter.
+
+```
+IgnorePkg = zgreeter
 ```
 
-Do **not** copy `dist/zgreeter.toml` again, or it will overwrite your settings. The update
-takes effect on the next login screen.
+### Moving from a build by hand
+
+Copies in `/usr/local/bin` keep running until you switch, so do this in order. If you delete
+them first, there is no login screen after a restart.
+
+1. Install the package. pacman keeps your `/etc/greetd/zgreeter.toml`, and puts the example
+   next to it as `zgreeter.toml.pacnew`, which you can delete.
+2. Take the new config of the trial, as the old one starts the old copy:
+
+   ```sh
+   sudo mv /etc/greetd/zgreeter-trial.toml.pacnew /etc/greetd/zgreeter-trial.toml
+   ```
+3. In `/etc/greetd/config.toml`, change `/usr/local/bin/zgreeter-session` to
+   `/usr/bin/zgreeter-session`.
+4. Restart, and log in.
+5. Delete the old copies:
+
+   ```sh
+   sudo rm /usr/local/bin/zgreeter /usr/local/bin/zgreeter-session
+   ```
 
 ### Uninstalling
 
 Put the old `greetd` config back **first** — without that, there is no login screen after a
-restart. Then delete the installed files:
+restart. Then remove the package:
 
 ```sh
 sudo mv /etc/greetd/config.toml.before-zgreeter /etc/greetd/config.toml
-sudo rm -f /usr/local/bin/zgreeter /usr/local/bin/zgreeter-session /etc/greetd/zgreeter.toml /etc/greetd/zgreeter-trial.toml /etc/greetd/zgreeter.png
+sudo pacman -R zgreeter
 ```
+
+Do not use `pacman -Rs` if you still log in with `greetd` or `tuigreet`, as it can remove
+them too. pacman keeps settings that you changed as `/etc/greetd/zgreeter.toml.pacsave`. You
+can delete that file, and your `zgreeter.png`.
 
 If you switched from another display manager, also disable `greetd`
 (`sudo systemctl disable greetd`) and re-enable your previous one

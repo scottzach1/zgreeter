@@ -54,6 +54,39 @@ Available checks: `units`, `session`, `lints`, `format`, `rules`, `dependencies`
 If you change how the login screen looks, re-run `dev/demo/record.sh` (needs Docker and
 `ffmpeg`) to update the animations in `docs/media/`.
 
+### Installing by hand
+
+For trying a change on a real screen, or for another distribution. If the package is
+installed too, remember that `/usr/local/bin` comes first in `PATH`.
+
+You need `git`, a C compiler, current stable Rust and `libxkbcommon` to build, and `greetd`,
+`cage`, `tuigreet`, `polkit`, DejaVu Sans and FiraCode Nerd Font to run it. On Arch:
+
+```sh
+sudo pacman -S --needed git base-devel rust libxkbcommon greetd cage greetd-tuigreet polkit ttf-dejavu ttf-firacode-nerd
+```
+
+The scripts in `dist/` expect systemd, a user named `greeter`, and `cage`, `tuigreet`,
+`greetd`, `pkill` and `chvt` in `/usr/bin`. Everything must belong to `root` and be writable
+only by `root`, never in a home directory. Otherwise any program running as your normal user
+could swap it for one that steals the password.
+
+```sh
+cargo build --release --locked
+sudo install -m 755 -t /usr/local/bin target/release/zgreeter dist/zgreeter-session
+```
+
+Only the first time, as it overwrites your settings:
+
+```sh
+sudo install -m 644 -t /etc/greetd dist/zgreeter.toml dist/zgreeter-trial.toml
+```
+
+Then go on with [Configure](README.md#configure) in the README, but run
+`sudo dist/zgreeter-trial` to try it, and use `/usr/local/bin/zgreeter-session` in
+`/etc/greetd/config.toml`. To uninstall, put the old `config.toml` back **first**, and then
+delete these files.
+
 ### Pull requests
 
 1. Fork the repository and branch from `main` as `type/short-name`, for example
@@ -160,5 +193,17 @@ git switch main && git merge --ff-only feat/login && git push
 Do not use GitHub's merge button. Its rebase option recreates the commits without their GPG
 signatures.
 
-Feature branches may be force-pushed freely. Rewrite `main` only on purpose, and with
-`--force-with-lease`.
+Feature branches may be force-pushed freely. GitHub refuses to rewrite or delete `main`, and
+only accepts commits on which `checks` and `tests` have passed.
+
+### Releasing
+
+1. Set the version in `Cargo.toml` and `pkgver` in `dist/arch/PKGBUILD`, with `pkgrel=1`, and
+   write `docs/release-notes/vX.Y.Z.md`.
+2. Once that is on `main`, push a signed tag `vX.Y.Z`, and publish a release with the notes.
+3. The `package` workflow builds the package, installs it in a clean container, and adds it
+   to the release. Check that the download in the README works, which can take a minute.
+   Release notes link to the version, as `latest` will be another one later.
+
+If an update of Arch breaks the package, raise `pkgrel`, and start the workflow by hand with
+the same tag.
