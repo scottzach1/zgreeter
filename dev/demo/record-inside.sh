@@ -72,7 +72,8 @@ record() {
 		last=$now number=$((number + 1))
 		sleep 0.04
 	done
-	echo "duration 700ms" >>/frames/list
+	# ffmpeg only keeps the last duration if the picture is named once more.
+	printf 'duration 800ms\nfile %s\n' "$name" >>/frames/list
 }
 types() {
 	local index

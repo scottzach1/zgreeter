@@ -19,7 +19,12 @@ record() {
 		-c:v libwebp_anim -quality 80 -compression_level 6 -loop 0 "docs/media/$1.webp"
 }
 record login &
-first=$!
-record other-user
-wait "$first"
+login=$!
+record other-user &
+other=$!
+# Both have to end before their frames are deleted.
+failed=0
+wait "$login" || failed=1
+wait "$other" || failed=1
+[[ $failed == 0 ]] || exit 1
 ls -l docs/media/{login,other-user}.webp

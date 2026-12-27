@@ -7,8 +7,6 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 base=${1:-origin/main}
-tools=$(dev/tools.sh) || exit 1
-PATH=$tools:$PATH
 # Installs the toolchain first if needed, so parallel checks do not race to.
 rustc --version >/dev/null || exit 1
 all=(units session lints format rules dependencies scripts workflows leaks live_secrets commits)
@@ -19,6 +17,13 @@ for check in "${checks[@]}"; do
 		echo "there is no check '$check', only: ${all[*]}" >&2
 		exit 1
 	}
+done
+# These do not need the tools, and should not fail because of a download.
+for check in "${checks[@]}"; do
+	[[ " units session lints format " == *" $check "* ]] && continue
+	tools=$(dev/tools.sh) || exit 1
+	PATH=$tools:$PATH
+	break
 done
 logs=$(mktemp -d)
 trap 'rm -r "$logs"' EXIT
