@@ -1,6 +1,6 @@
 # Code layout
 
-**Status:** agreed in #1, and built. [Architecture](architecture.md) says what the parts do and why.
+**Status:** agreed in [#1], and built. [Architecture](architecture.md) says what the parts do and why.
 This says where the code goes, and what passes between the parts.
 
 ## Files
@@ -76,3 +76,5 @@ afterwards, so that the message to greetd leaves nothing behind either.
 
 Functions return `Result<_, String>` with a message for the log, as in zbspwm. An error that
 reaches `main` ends the program with 1, and tuigreet takes over.
+
+[#1]: https://github.com/scottzach1/zgreeter/issues/1

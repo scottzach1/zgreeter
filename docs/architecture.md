@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** agreed in #1, and built.
+**Status:** agreed in [#1], and built.
 
 ## Shape
 
@@ -29,7 +29,7 @@ greeter says.
 | `draw` | Pictures, blur, text and rounded boxes, into memory |
 | `scene` | Puts the login screen together from those |
 | `window` | The fullscreen window and its buffers |
-| `display` | Draws the scene again when something has changed |
+| `display` | Draws the scene again when something has changed, and knows what is on the screen for a click |
 | `keyboard` | From key presses to letters, with repeat |
 | `mouse` | Where it is, its clicks, and its arrow |
 | `mode` | Asks the compositor for the configured mode |
@@ -145,7 +145,7 @@ Polkit has to run. Without it, logind refuses to restart, to shut down and to sw
 
 | Level | What | When |
 |---|---|---|
-| Unit | `core`: every order of events, config, damaged messages, clearing the secret | Every change |
+| Unit | `core`: every order of events, config, damaged messages, clearing the secret. In `zgreeter`: drawing, and what keys mean | Every change |
 | Pictures | Every state drawn to a PNG with `cargo run --release --example picture` | When the look changes |
 | Headless | The real greetd, PAM, cage and tuigreet in a container, with a virtual keyboard and mouse. Also looks for the password in memory and in the log | Every change |
 | Fuzz | Config, greetd's messages | Once, in the review before daily use |
@@ -182,3 +182,5 @@ Checked on 2026-12-27.
 | cage has trouble with NVIDIA, after an update of either | tuigreet |
 | The mode change makes the screen black for a moment | Expected, as with `monitor.sh`. Nothing is drawn before it is done |
 | hyprlock changes its look | Compare again. The numbers are in one file |
+
+[#1]: https://github.com/scottzach1/zgreeter/issues/1

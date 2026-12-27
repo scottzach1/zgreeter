@@ -1,6 +1,6 @@
 # Scope
 
-**Status:** agreed in #1, and built. The decisions behind it are at the end.
+**Status:** agreed in [#1], and built. The decisions behind it are at the end.
 
 ## Goal
 
@@ -94,3 +94,5 @@ the login.
 5. **Words instead of buttons** at the bottom, as the lock screen has no buttons either. They
    name the keys, and can be clicked.
 6. **Audience:** personal, as for zbspwm.
+
+[#1]: https://github.com/scottzach1/zgreeter/issues/1
