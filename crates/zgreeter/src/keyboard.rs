@@ -51,7 +51,7 @@ impl Default for Keyboard {
 }
 
 impl Keyboard {
-    pub fn keymap(&mut self, file: OwnedFd, size: u32) -> Result<(), String> {
+    fn keymap(&mut self, file: OwnedFd, size: u32) -> Result<(), String> {
         if size > LARGEST_KEYMAP {
             return Err(format!("the keymap has {size} bytes"));
         }
@@ -75,14 +75,13 @@ impl Keyboard {
         Ok(())
     }
 
-    pub fn modifiers(&mut self, pressed: u32, latched: u32, locked: u32, group: u32) {
+    fn modifiers(&mut self, pressed: u32, latched: u32, locked: u32, group: u32) {
         if let Some(state) = &mut self.state {
             state.update_mask(pressed, latched, locked, 0, 0, group);
         }
     }
 
-    #[must_use]
-    pub fn caps_lock(&self) -> bool {
+    fn caps_lock(&self) -> bool {
         self.is_active(xkb::MOD_NAME_CAPS)
     }
 
@@ -93,7 +92,7 @@ impl Keyboard {
     }
 
     /// `rate` is per second, and `delay` in milliseconds.
-    pub fn repeat(&mut self, rate: i32, delay: i32) {
+    fn repeat(&mut self, rate: i32, delay: i32) {
         self.held = None;
         self.interval = u32::try_from(rate)
             .ok()
@@ -102,7 +101,7 @@ impl Keyboard {
         self.delay = Duration::from_millis(u64::try_from(delay).unwrap_or_default());
     }
 
-    pub fn press(&mut self, code: u32, now: Instant) -> Option<Key> {
+    fn press(&mut self, code: u32, now: Instant) -> Option<Key> {
         self.held = None;
         let key = self.meaning(code)?;
         // Not the others: holding F2 must not shut down, and holding Enter must not try twice.
@@ -113,7 +112,7 @@ impl Keyboard {
         Some(key)
     }
 
-    pub fn release(&mut self, code: u32) {
+    fn release(&mut self, code: u32) {
         self.held.take_if(|held| held.code == code);
     }
 
@@ -140,6 +139,10 @@ impl Keyboard {
         let state = self.state.as_ref()?;
         let symbol = state.key_get_one_sym(xkb::Keycode::new(code.checked_add(OFFSET)?));
         let control = self.is_active(xkb::MOD_NAME_CTRL);
+        // Shortcuts of other programs, such as Alt+F4.
+        if self.is_active(xkb::MOD_NAME_ALT) || self.is_active(xkb::MOD_NAME_LOGO) {
+            return None;
+        }
         match symbol.raw() {
             sym::KEY_Return | sym::KEY_KP_Enter => Some(Key::Enter),
             sym::KEY_Escape => Some(Key::Clear),
@@ -149,13 +152,9 @@ impl Keyboard {
             sym::KEY_F2 => Some(Key::Power(Power::ShutDown)),
             sym::KEY_F3 => Some(Key::Power(Power::TextLogin)),
             sym::KEY_F4 => Some(Key::OtherUser),
-            sym::KEY_u if control => Some(Key::Clear),
-            _ if control
-                || self.is_active(xkb::MOD_NAME_ALT)
-                || self.is_active(xkb::MOD_NAME_LOGO) =>
-            {
-                None
-            }
+            // Large with Caps Lock.
+            sym::KEY_u | sym::KEY_U if control => Some(Key::Clear),
+            _ if control => None,
             _ => symbol
                 .key_char()
                 .filter(|letter| !letter.is_control())
@@ -212,12 +211,15 @@ mod tests {
     use super::*;
 
     const A: u32 = 30;
+    const U: u32 = 22;
     const BACKSPACE: u32 = 14;
     const ENTER: u32 = 28;
     const F2: u32 = 60;
     const SHIFT: u32 = 1;
     const CAPS: u32 = 2;
     const CONTROL: u32 = 4;
+    const ALT: u32 = 8;
+    const LOGO: u32 = 64;
 
     fn keyboard() -> Keyboard {
         let mut keyboard = Keyboard::default();
@@ -252,6 +254,14 @@ mod tests {
         keyboard.modifiers(CONTROL, 0, 0, 0);
         assert_eq!(keyboard.press(A, now), None);
         assert_eq!(keyboard.press(BACKSPACE, now), Some(Key::Clear));
+        assert_eq!(keyboard.press(U, now), Some(Key::Clear));
+        keyboard.modifiers(CONTROL, 0, CAPS, 0);
+        assert_eq!(keyboard.press(U, now), Some(Key::Clear));
+        for shortcut in [ALT, LOGO] {
+            keyboard.modifiers(shortcut, 0, 0, 0);
+            assert_eq!(keyboard.press(F2, now), None);
+            assert_eq!(keyboard.press(A, now), None);
+        }
     }
 
     #[test]
