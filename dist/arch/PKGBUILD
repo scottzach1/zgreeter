@@ -43,13 +43,11 @@ package() {
 	install -Dm 644 -t "$pkgdir/etc/greetd" dist/zgreeter.toml dist/zgreeter-trial.toml
 
 	# The licences of the libraries inside the program have to come with it.
-	local licenses=$pkgdir/usr/share/licenses/$pkgname crate version folder files
+	local licenses=$pkgdir/usr/share/licenses/$pkgname crate version file
 	install -Dm 644 -t "$licenses" LICENSE
 	while read -r crate version _; do
 		[[ $crate != zgreeter* ]] || continue
-		folder=$(echo "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$crate-${version#v}")
-		files=("$folder"/{LICENSE,COPYING,UNLICENSE,NOTICE}*)
-		for file in "${files[@]}"; do
+		for file in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$crate-${version#v}"/{LICENSE,COPYING,UNLICENSE,NOTICE}*; do
 			[[ ! -f $file ]] || install -Dm 644 -t "$licenses/$crate-${version#v}" "$file"
 		done
 		[[ -d $licenses/$crate-${version#v} ]] || {
