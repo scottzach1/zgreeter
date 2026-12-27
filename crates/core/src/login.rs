@@ -351,8 +351,9 @@ impl Login {
             State::Naming { .. } => (BoxState::Ready, Content::Text(&self.name)),
             State::Worked { .. } => (BoxState::Checking, Content::Prompt("The login works")),
             // The start, and the moment between a wrong password and the next question.
-            _ if self.sent == 0 => (BoxState::Ready, Content::Prompt(failed)),
-            _ if self.failure.is_some() => (BoxState::Failed, Content::Prompt(failed)),
+            _ if self.sent == 0 || self.failure.is_some() => {
+                (BoxState::Ready, Content::Prompt(failed))
+            }
             _ => (BoxState::Checking, Content::Dots(self.sent)),
         };
         let user = if matches!(self.state, State::Naming { .. }) {

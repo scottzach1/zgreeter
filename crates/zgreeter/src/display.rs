@@ -6,7 +6,7 @@ use jiff::ZonedDateTime;
 use wayland_client::QueueHandle;
 use zgreeter_core::{config::Config, login::Key, view::View};
 
-use crate::{draw::Canvas, mouse::Mouse, scene::Scene, window::App};
+use crate::{draw::Canvas, scene::Scene, window::App};
 
 pub struct Display {
     /// Whether anything has been shown yet.
@@ -35,10 +35,11 @@ impl Display {
         }
     }
 
-    /// The key that the last click stands for.
-    pub fn clicked(&self, mouse: &mut Mouse, view: &View) -> Option<Key> {
+    /// The key that a click at this place stands for.
+    #[must_use]
+    pub fn key_at(&self, place: (f64, f64), view: &View) -> Option<Key> {
         let (scene, _) = self.scene.as_ref()?;
-        scene.key_at(mouse.click.take()?, view)
+        scene.key_at(place, view)
     }
 
     /// Draws and shows the scene if it is not on the screen like that already.
@@ -54,19 +55,19 @@ impl Display {
             return Ok(());
         };
         let fits = |(_, canvas): &(Scene, Canvas)| (canvas.width, canvas.height) == size;
-        let is_new = !self.scene.as_ref().is_some_and(fits);
-        if is_new {
+        if !self.scene.as_ref().is_some_and(fits) {
+            self.scene = None;
+            self.stale = true;
+        }
+        let (scene, canvas) = self.scene.get_or_insert_with(|| {
             let complain = |error| eprintln!("zgreeter: {error}");
             let scene = Scene::new(self.config.clone(), size, complain);
             let canvas = scene.canvas();
-            self.scene = Some((scene, canvas));
-        }
-        let Some((scene, canvas)) = &mut self.scene else {
-            return Ok(());
-        };
+            (scene, canvas)
+        });
         let hover = app.mouse.place.and_then(|place| scene.key_at(place, view));
         let clock = ZonedDateTime::now().strftime("%H:%M").to_string();
-        self.stale |= is_new || hover != self.hover || clock != self.clock;
+        self.stale |= hover != self.hover || clock != self.clock;
         self.hover = hover;
         self.clock = clock;
         if self.stale {

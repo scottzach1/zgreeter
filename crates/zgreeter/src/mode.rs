@@ -18,8 +18,9 @@ use crate::window::App;
 pub struct Screens {
     wanted: Option<Mode>,
     heads: Vec<Head>,
-    /// The newest list, and the one that the last request was about.
+    /// Of the newest list.
     serial: u32,
+    /// Of the list that the last request was about.
     asked: Option<u32>,
     settled: bool,
 }

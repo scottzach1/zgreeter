@@ -23,8 +23,8 @@ fix(greetd): cancel the login after a wrong password
 greetd keeps a login that failed, and refuses to start another one until it
 is cancelled. So a second try always failed. Cancel first.
 
-Testing: two wrong passwords and then the right one, against the stand-in for
-greetd in a headless cage. Not tested on real hardware.
+Testing: two wrong passwords and then the right one, against the real greetd
+in a headless cage. Not tested on real hardware.
 
 Refs #6
 ```
@@ -46,13 +46,13 @@ Refs #6
 |---|---|
 | `core` | Everything in the core crate |
 | `look` | Drawing the login screen |
-| `wayland` | The window, the keyboard and the screen mode |
+| `wayland` | The window, the keyboard, the mouse and the screen mode |
 | `greetd` | Talking to greetd, starting, and falling back to tuigreet |
 | `dev` | Development scripts and hooks |
 | `deps` | Dependency updates |
 
 Leave the scope out when a change is project-wide. If it needs two scopes, it
-is probably two commits. Mark a breaking change with `!`, as in `feat(cli)!:`,
+is probably two commits. Mark a breaking change with `!`, as in `feat(core)!:`,
 and explain it in a `BREAKING CHANGE:` footer, which the hook also requires.
 
 Hooks check the message, and look for secrets before each commit. Set them up once

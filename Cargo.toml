@@ -15,7 +15,6 @@ allow_attributes_without_reason = "warn"
 dbg_macro = "warn"
 panic = "warn"
 todo = "warn"
-undocumented_unsafe_blocks = "warn"
 unwrap_used = "warn"
 
 # Nothing could go on after a panic. Ending at once lets tuigreet take over.

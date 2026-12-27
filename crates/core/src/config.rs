@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use crate::layout::MAX_SIDE;
+
 /// Red, green, blue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "String")]
@@ -39,7 +41,7 @@ impl TryFrom<String> for Mode {
     fn try_from(text: String) -> Result<Self, String> {
         let number = |text: &str| {
             let value = text.parse().ok()?;
-            (1..=16384).contains(&value).then_some(value)
+            (1..=MAX_SIDE).contains(&value).then_some(value)
         };
         let parse = || {
             let (size, hertz) = match text.split_once('@') {

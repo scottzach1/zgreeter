@@ -67,10 +67,14 @@ impl Scene {
         };
         let middle = height as f32 / 2.0;
         let (half_width, up, down) = layout::MIDDLE_AREA;
-        let (bottom_width, bottom_height) = layout::BOTTOM_AREA;
+        let (bottom_half_width, bottom_height) = layout::BOTTOM_AREA;
         [
             area(half_width, middle - up, middle + down),
-            area(bottom_width, height as f32 - bottom_height, height as f32),
+            area(
+                bottom_half_width,
+                height as f32 - bottom_height,
+                height as f32,
+            ),
         ]
     }
 
@@ -127,8 +131,10 @@ impl Scene {
             if hover { colours.text } else { colours.user },
         );
 
-        self.draw_box(canvas, view);
-        self.draw_message(canvas, view);
+        let rect = centred(canvas, layout::BOX, layout::BOX_UP);
+        self.draw_box(canvas, view, rect);
+        let top = rect.y + rect.height + layout::MESSAGE_GAP;
+        self.draw_message(canvas, view.message, top);
     }
 
     fn draw_bottom(&self, canvas: &mut Canvas, view: &View, hover: Option<Key>) {
@@ -156,9 +162,9 @@ impl Scene {
 
     /// What the bottom of the screen says, where, and which key it stands for.
     fn bottom_line(&self, view: &View) -> Vec<(Rect, &'static str, Key)> {
-        let (up, texts) = match view.power {
+        let (from_edge, texts) = match view.power {
             None => (
-                layout::BOTTOM_UP,
+                layout::BOTTOM_FROM_EDGE,
                 vec![
                     ("F1  Restart", Key::Power(Power::Restart)),
                     ("F2  Shut down", Key::Power(Power::ShutDown)),
@@ -172,7 +178,7 @@ impl Scene {
                     Power::ShutDown => "Press F2 or click again to shut down",
                     Power::TextLogin => "Press F3 or click again for the text login",
                 };
-                (layout::CONFIRM_UP, vec![(text, Key::Power(power))])
+                (layout::CONFIRM_FROM_EDGE, vec![(text, Key::Power(power))])
             }
         };
         let Some(font) = self.font().0 else {
@@ -183,7 +189,7 @@ impl Scene {
         let all: f32 = texts.iter().map(|(text, _)| width(text)).sum();
         let gaps = (texts.len() - 1) as f32 * layout::BOTTOM_GAP;
         let mut x = (self.background.width as f32 - all - gaps) / 2.0;
-        let y = self.background.height as f32 - up - height / 2.0;
+        let y = self.background.height as f32 - from_edge - height / 2.0;
         let mut line = Vec::new();
         for (text, key) in texts {
             let width = width(text);
@@ -199,9 +205,8 @@ impl Scene {
         line
     }
 
-    fn draw_box(&self, canvas: &mut Canvas, view: &View) {
+    fn draw_box(&self, canvas: &mut Canvas, view: &View, rect: Rect) {
         let colours = &self.config.colors;
-        let rect = centred(canvas, layout::BOX, layout::BOX_UP);
         let outline = match view.state {
             BoxState::Ready => colours.accent,
             BoxState::Checking => colours.green,
@@ -242,20 +247,17 @@ impl Scene {
         canvas.clip = clip;
     }
 
-    fn draw_message(&self, canvas: &mut Canvas, view: &View) {
-        let Some(font) = self.font().0 else {
+    fn draw_message(&self, canvas: &mut Canvas, message: &str, top: f32) {
+        let text = self.font();
+        let Some(font) = text.0 else {
             return;
         };
         let points = layout::MESSAGE_POINTS;
-        let lines = layout::wrap(view.message, layout::MESSAGE_WIDTH, |text| {
-            font.width(points, text)
-        });
+        let measure = |text: &str| font.width(points, text);
         let (height, _) = font.line(points);
-        let rect = centred(canvas, layout::BOX, layout::BOX_UP);
-        let mut y = rect.y + rect.height + layout::MESSAGE_GAP + height / 2.0;
-        for line in lines {
-            self.font()
-                .label(canvas, points, y, &line, self.config.colors.text);
+        let mut y = top + height / 2.0;
+        for line in layout::wrap(message, layout::MESSAGE_WIDTH, measure) {
+            text.label(canvas, points, y, &line, self.config.colors.text);
             y += height;
         }
     }

@@ -8,7 +8,7 @@ use std::{
 use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, WEnum, delegate_noop,
-    globals::{GlobalList, GlobalListContents, registry_queue_init},
+    globals::{GlobalListContents, registry_queue_init},
     protocol::{
         wl_buffer::{self, WlBuffer},
         wl_compositor::WlCompositor,
@@ -27,7 +27,7 @@ use wayland_protocols::xdg::shell::client::{
     xdg_wm_base::{self, XdgWmBase},
 };
 use wayland_protocols_wlr::output_management::v1::client::zwlr_output_manager_v1::ZwlrOutputManagerV1;
-use zgreeter_core::login::Event;
+use zgreeter_core::{layout::MAX_SIDE, login::Event};
 
 use crate::{
     draw::{Area, Canvas},
@@ -36,8 +36,6 @@ use crate::{
     mouse::Mouse,
 };
 
-/// Larger than any screen. Keeps the sizes below in range.
-const MAX_SIDE: i32 = 16384;
 /// Everything that events of the compositor change.
 pub struct App {
     pub screens: Screens,
@@ -49,6 +47,8 @@ pub struct App {
     pub size: Option<(usize, usize)>,
     pub closed: bool,
     pub error: Option<String>,
+    compositor: WlCompositor,
+    shell: XdgWmBase,
     shm: WlShm,
     wl_keyboard: Option<WlKeyboard>,
     wl_pointer: Option<WlPointer>,
@@ -72,15 +72,15 @@ struct Buffer {
 }
 
 impl App {
-    pub fn connect(
-        screens: Screens,
-    ) -> Result<(Connection, EventQueue<Self>, GlobalList, Self), String> {
+    pub fn connect(screens: Screens) -> Result<(Connection, EventQueue<Self>, Self), String> {
         let connection = Connection::connect_to_env()
             .map_err(|error| format!("cannot reach the compositor: {error}"))?;
         let (globals, queue) = registry_queue_init::<Self>(&connection)
             .map_err(|error| format!("cannot talk to the compositor: {error}"))?;
         let handle = queue.handle();
         let missing = |error| format!("the compositor lacks something: {error}");
+        let compositor = globals.bind(&handle, 4..=4, ()).map_err(missing)?;
+        let shell = globals.bind(&handle, 1..=1, ()).map_err(missing)?;
         let shm = globals.bind(&handle, 1..=1, ()).map_err(missing)?;
         let _: WlSeat = globals.bind(&handle, 1..=5, ()).map_err(missing)?;
         let mut app = Self {
@@ -91,6 +91,8 @@ impl App {
             size: None,
             closed: false,
             error: None,
+            compositor,
+            shell,
             shm,
             wl_keyboard: None,
             wl_pointer: None,
@@ -106,7 +108,7 @@ impl App {
         {
             app.screens.give_up("the compositor cannot change it");
         }
-        Ok((connection, queue, globals, app))
+        Ok((connection, queue, app))
     }
 
     #[must_use]
@@ -115,18 +117,15 @@ impl App {
     }
 
     /// Opens the window. The first size follows as an event.
-    pub fn open(&mut self, globals: &GlobalList, queue: &QueueHandle<Self>) -> Result<(), String> {
-        let missing = |error| format!("the compositor lacks something: {error}");
-        let compositor: WlCompositor = globals.bind(queue, 4..=4, ()).map_err(missing)?;
-        let shell: XdgWmBase = globals.bind(queue, 1..=1, ()).map_err(missing)?;
-        let surface = compositor.create_surface(queue, ());
-        let window = shell.get_xdg_surface(&surface, queue, ());
+    pub fn open(&mut self, queue: &QueueHandle<Self>) -> Result<(), String> {
+        let surface = self.compositor.create_surface(queue, ());
+        let window = self.shell.get_xdg_surface(&surface, queue, ());
         let toplevel = window.get_toplevel(queue, ());
         toplevel.set_title("Login".into());
         toplevel.set_app_id("zgreeter".into());
         toplevel.set_fullscreen(None);
         surface.commit();
-        self.mouse.make_arrow(&compositor, &self.shm, queue)?;
+        self.mouse.make_arrow(&self.compositor, &self.shm, queue)?;
         self.surface = Some(Surface {
             surface,
             _window: window,
@@ -215,7 +214,7 @@ impl App {
 }
 
 /// Memory to share with the compositor.
-pub fn shared_memory(size: usize) -> Result<File, String> {
+pub(crate) fn shared_memory(size: usize) -> Result<File, String> {
     let memory = memfd_create("zgreeter", MemfdFlags::CLOEXEC).map(File::from);
     memory
         .map_err(std::io::Error::from)
@@ -286,8 +285,8 @@ impl Dispatch<XdgSurface, ()> for App {
             // The compositor leaves it to us.
             (0, _) | (_, 0) => app.size.unwrap_or((1280, 720)),
             (width, height) => (
-                width.clamp(1, MAX_SIDE) as usize,
-                height.clamp(1, MAX_SIDE) as usize,
+                width.clamp(1, MAX_SIDE as i32) as usize,
+                height.clamp(1, MAX_SIDE as i32) as usize,
             ),
         };
         if app.size != Some(size) {

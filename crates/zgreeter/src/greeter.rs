@@ -1,6 +1,7 @@
 //! Runs a login: passes events to it, and carries out its effects.
 
 use std::{
+    os::fd::{AsFd, BorrowedFd},
     process::Child,
     time::{Duration, Instant},
 };
@@ -17,11 +18,10 @@ use crate::{greetd::Greetd, programs};
 const PROGRAM_INTERVAL: Duration = Duration::from_millis(200);
 
 pub struct Greeter {
-    pub greetd: Greetd,
-    /// Whether the view can be another one since this was last set to false.
-    pub changed: bool,
-    pub finished: bool,
+    greetd: Greetd,
     login: Login,
+    changed: bool,
+    finished: bool,
     start: Instant,
     /// `systemctl`, until it is done.
     program: Option<Child>,
@@ -33,9 +33,9 @@ impl Greeter {
         let (login, effects) = Login::new(config, trial);
         let mut greeter = Self {
             greetd,
+            login,
             changed: true,
             finished: false,
-            login,
             start: Instant::now(),
             program: None,
             trial,
@@ -47,6 +47,17 @@ impl Greeter {
     #[must_use]
     pub fn view(&self) -> View<'_> {
         self.login.view()
+    }
+
+    /// Whether the view can be another one since the last time this was asked.
+    pub fn take_changed(&mut self) -> bool {
+        std::mem::take(&mut self.changed)
+    }
+
+    /// Whether a session is about to start, or a trial is over.
+    #[must_use]
+    pub fn is_finished(&self) -> bool {
+        self.finished
     }
 
     pub fn handle(&mut self, event: Event) -> Result<(), String> {
@@ -120,5 +131,12 @@ impl Greeter {
         let login = login.map(|deadline| self.start + Duration::from_millis(deadline));
         let program = self.program.as_ref().map(|_| now + PROGRAM_INTERVAL);
         login.into_iter().chain(program).min()
+    }
+}
+
+/// To wait for greetd.
+impl AsFd for Greeter {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.greetd.as_fd()
     }
 }

@@ -5,7 +5,7 @@ message: only programs.rs may start programs
 note: >-
   zgreeter only ever starts systemctl. One file makes that easy to check.
   See docs/security.md.
-ignores: [crates/zgreeter/src/programs.rs, crates/zgreeter/examples/**, crates/zgreeter/tests/**]
+ignores: [crates/zgreeter/src/programs.rs, crates/zgreeter/examples/**]
 rule:
   any:
     - kind: scoped_identifier

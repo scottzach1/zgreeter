@@ -6,10 +6,7 @@
 use std::{fs::File, io::BufReader};
 
 use ab_glyph::{Font as _, FontVec, ScaleFont as _, point};
-use zgreeter_core::config::Colour;
-
-/// The largest side of a picture. Enough for any screen, and keeps the sizes below in range.
-const MAX_SIDE: u32 = 16384;
+use zgreeter_core::{config::Colour, layout::MAX_SIDE};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {

@@ -1,7 +1,10 @@
 //! Where everything goes. The numbers are those of hyprlock.conf and of hyprlock 0.9.8.
 //!
 //! Heights count from the middle of the screen upwards, as hyprlock's positions do, and mean
-//! the middle of the thing.
+//! the middle of the thing. Only the line at the bottom counts from the edge.
+
+/// Of a screen or a picture, in pixels. Larger than any, and keeps calculations in range.
+pub const MAX_SIDE: u32 = 16384;
 
 pub const CLOCK_POINTS: f32 = 64.0;
 pub const CLOCK_UP: f32 = 292.0;
@@ -16,7 +19,7 @@ pub const BOX_POINTS: f32 = 12.0;
 /// A quarter of the height, as an even number.
 pub const DOT: f32 = 12.0;
 /// A fifth of a dot, without the fraction.
-pub const DOT_GAP: f32 = 2.0;
+const DOT_GAP: f32 = 2.0;
 
 /// Between the name and the clock, so the clock is higher than on the lock screen.
 pub const PICTURE: f32 = 128.0;
@@ -28,13 +31,13 @@ pub const MESSAGE_POINTS: f32 = 12.0;
 /// Below the box, to the top of the first line.
 pub const MESSAGE_GAP: f32 = 20.0;
 pub const MESSAGE_WIDTH: f32 = 640.0;
-pub const MESSAGE_LINES: usize = 3;
+const MESSAGE_LINES: usize = 3;
 
 pub const BOTTOM_POINTS: f32 = 10.0;
 /// From the bottom of the screen to the middle of the line.
-pub const BOTTOM_UP: f32 = 40.0;
+pub const BOTTOM_FROM_EDGE: f32 = 40.0;
 /// The question whether it was meant is higher, so that a double click does not answer it.
-pub const CONFIRM_UP: f32 = 90.0;
+pub const CONFIRM_FROM_EDGE: f32 = 90.0;
 /// Between two of them.
 pub const BOTTOM_GAP: f32 = 22.0;
 /// How far around a text a click still counts.

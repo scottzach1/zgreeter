@@ -44,11 +44,12 @@ fn main() -> Result<(), String> {
         message: LOCKED,
         ..failed
     };
+    let back = format!("Escape leads back to {user}");
     let naming = View {
         user: "Other user",
         has_picture: false,
         content: Content::Prompt("User name"),
-        message: "Escape leads back to the usual user",
+        message: &back,
         ..ready
     };
     let other = View {
