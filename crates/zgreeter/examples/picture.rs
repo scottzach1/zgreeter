@@ -26,7 +26,7 @@ fn main() -> Result<(), String> {
     let config = Config::parse(&config)?;
 
     let user = config.user.clone();
-    let empty = View {
+    let ready = View {
         user: &user,
         has_picture: true,
         state: BoxState::Ready,
@@ -34,73 +34,43 @@ fn main() -> Result<(), String> {
         message: "",
         power: None,
     };
-    let typed = Content::Dots(9);
-    let failed = View {
-        state: BoxState::Failed,
-        content: Content::Prompt("Wrong password"),
-        ..empty
+    let content = |state, content| View {
+        state,
+        content,
+        ..ready
+    };
+    let failed = content(BoxState::Failed, Content::Prompt("Wrong password"));
+    let locked = View {
+        message: LOCKED,
+        ..failed
+    };
+    let naming = View {
+        user: "Other user",
+        has_picture: false,
+        content: Content::Prompt("User name"),
+        message: "Escape leads back to the usual user",
+        ..ready
     };
     let other = View {
         user: "alice",
         has_picture: false,
-        ..empty
+        ..ready
+    };
+    let confirm = |power| View {
+        power: Some(power),
+        ..ready
     };
     let views = [
-        ("other", other),
-        (
-            "other-name",
-            View {
-                user: "Other user",
-                content: Content::Prompt("User name"),
-                message: "Escape leads back to zaci",
-                ..other
-            },
-        ),
-        ("empty", empty),
-        (
-            "typed",
-            View {
-                content: typed,
-                ..empty
-            },
-        ),
-        (
-            "checking",
-            View {
-                state: BoxState::Checking,
-                content: typed,
-                ..empty
-            },
-        ),
+        ("ready", ready),
+        ("typed", content(BoxState::Ready, Content::Dots(9))),
+        ("checking", content(BoxState::Checking, Content::Dots(9))),
         ("failed", failed),
-        (
-            "locked",
-            View {
-                message: LOCKED,
-                ..failed
-            },
-        ),
-        (
-            "restart",
-            View {
-                power: Some(Power::Restart),
-                ..empty
-            },
-        ),
-        (
-            "text-login",
-            View {
-                power: Some(Power::TextLogin),
-                ..empty
-            },
-        ),
-        (
-            "shut-down",
-            View {
-                power: Some(Power::ShutDown),
-                ..empty
-            },
-        ),
+        ("locked", locked),
+        ("naming", naming),
+        ("other", other),
+        ("restart", confirm(Power::Restart)),
+        ("shut-down", confirm(Power::ShutDown)),
+        ("text-login", confirm(Power::TextLogin)),
     ];
     let start = std::time::Instant::now();
     let scene = Scene::new(config, size, |error| eprintln!("{error}"));

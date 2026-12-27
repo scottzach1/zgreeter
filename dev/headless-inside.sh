@@ -61,8 +61,11 @@ chmod 755 /usr/local/bin/* /usr/bin/systemctl /usr/bin/systemd-cat
 sed -i '/pam_limits/d' /etc/pam.d/system-auth
 # Installed as on a real system.
 install -m 755 target/release/zgreeter dist/zgreeter-session /usr/local/bin/
-useradd --create-home me
-echo "me:$password" | chpasswd
+add_user() {
+	useradd --create-home "$1"
+	echo "$1:$2" | chpasswd
+}
+add_user me "$password"
 cat >/etc/greetd/zgreeter.toml <<-'TOML'
 	user = "me"
 	session = "test-session 'two words'"
@@ -103,13 +106,19 @@ ready() {
 	typed -k Escape
 	sleep 0.3
 }
+# Waits until the session is over and zgreeter is back.
+log_out() {
+	touch /tmp/end
+	ready
+	rm /tmp/end
+}
 stop() {
 	tmux kill-session -t greetd 2>/dev/null || true
 	pkill -x greetd || true
 	eventually "greetd does not end" bash -c '! pgrep -x "greetd|cage|zgreeter|tuigreet"'
 	rm -rf "${runtime:?}"/* /run/faillock/me
 }
-tuigreet_login() {
+tuigreet_logs_in() {
 	eventually "tuigreet does not start" pgrep -x tuigreet
 	eventually "tuigreet shows nothing" screen_says Username
 	tmux send-keys -t greetd -l me
@@ -117,6 +126,7 @@ tuigreet_login() {
 	eventually "tuigreet does not ask for the password" screen_says Password
 	tmux send-keys -t greetd -l "$password"
 	tmux send-keys -t greetd Enter
+	eventually "tuigreet cannot log in" sessions 1
 }
 
 case $part in
@@ -140,7 +150,7 @@ case $part in
 		sleep 3
 		[[ $(grep -c AUTH_ERR "$log") == "$tries" ]] || fail "Enter alone was taken for a password"
 		pid=$(zgreeter_pid)
-		if grep -q "core file size *0 *0" "/proc/$pid/limits"; then :; else fail "it can dump its memory"; fi
+		grep -q "core file size *0 *0" "/proc/$pid/limits" || fail "it can dump its memory"
 		[[ $(stat -c %U "/proc/$pid/mem") == root ]] || fail "others of the same user can read its memory"
 		typed "$password"x -k BackSpace
 		python3 dev/find-in-memory.py "$pid" "$password" || fail "the test does not find a password that is there"
@@ -153,9 +163,7 @@ case $part in
 		[[ $(cat /tmp/session) == "me wayland two words" ]] || fail "the wrong session: $(cat /tmp/session)"
 		if pgrep -x "zgreeter|cage|tuigreet"; then fail "the greeter is still there"; fi
 
-		touch /tmp/end
-		ready
-		rm /tmp/end
+		log_out
 		as_greeter wlr-randr --output HEADLESS-1 --custom-mode 1920x1080
 		sized() { [[ $(as_greeter grim - | magick identify -format %wx%h -) == 1920x1080 ]]; }
 		eventually "the screen has another size" sized
@@ -201,22 +209,19 @@ case $part in
 		start
 		ready
 		kill -"${part#*-}" "$(pgrep -x "${part%%-*}")"
-		tuigreet_login
-		eventually "tuigreet cannot log in" sessions 1
+		tuigreet_logs_in
 		;;
 	# A mistake in the config.
 	config)
 		echo "sesion = 1" >>/etc/greetd/zgreeter.toml
 		start
-		tuigreet_login
-		eventually "tuigreet cannot log in" sessions 1
+		tuigreet_logs_in
 		;;
 	# cage is not installed, or cannot start.
 	no-cage)
 		rm /usr/bin/cage
 		start
-		tuigreet_login
-		eventually "tuigreet cannot log in" sessions 1
+		tuigreet_logs_in
 		;;
 	# No pictures and no fonts.
 	no-looks)
@@ -234,8 +239,7 @@ case $part in
 		;;
 	# Another user, and back to the usual one.
 	other)
-		useradd --create-home you
-		echo "you:other" | chpasswd
+		add_user you other
 		start
 		ready
 		typed half -k F4 you
@@ -250,9 +254,7 @@ case $part in
 		typed other -k Return
 		eventually "another user cannot log in" sessions 1
 		[[ $(cat /tmp/session) == "you wayland two words" ]] || fail "the wrong session: $(cat /tmp/session)"
-		touch /tmp/end
-		ready
-		rm /tmp/end
+		log_out
 		typed -k F4 yo -k Escape -k Escape
 		sleep 0.5
 		typed "$password" -k Return
@@ -269,9 +271,7 @@ case $part in
 		shot arrow
 		typed "$password" -k Return
 		eventually "a click beside everything does something" sessions 1
-		touch /tmp/end
-		ready
-		rm /tmp/end
+		log_out
 		for x in 2400 2500; do
 			click $x 1400 2
 			sleep 0.3
@@ -283,8 +283,7 @@ case $part in
 		sleep 0.3
 		click 2560 1350
 		eventually "it does not shut down" grep -q poweroff /tmp/power
-		useradd --create-home you
-		echo "you:other" | chpasswd
+		add_user you other
 		click 2560 640
 		sleep 0.3
 		shot click-name
@@ -301,8 +300,7 @@ case $part in
 		sleep 0.3
 		pgrep -x zgreeter >/dev/null || fail "one press was enough"
 		typed -k F3
-		tuigreet_login
-		eventually "tuigreet cannot log in" sessions 1
+		tuigreet_logs_in
 		;;
 	# The right password only shows a text, and nothing restarts. Then it is over.
 	trial)
