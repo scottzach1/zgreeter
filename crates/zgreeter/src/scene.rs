@@ -61,16 +61,16 @@ impl Scene {
         let (width, height) = (self.background.width, self.background.height);
         let area = |half_width: f32, top: f32, bottom: f32| Area {
             left: (width / 2).saturating_sub(half_width as usize),
-            top: (top.max(0.0) as usize).min(height),
+            top: (top as usize).min(height),
             right: (width / 2 + half_width as usize).min(width),
-            bottom: (bottom.max(0.0) as usize).min(height),
+            bottom: (bottom as usize).min(height),
         };
         let middle = height as f32 / 2.0;
         let (half_width, up, down) = layout::MIDDLE_AREA;
-        let (power_width, power_height) = layout::POWER_AREA;
+        let (bottom_width, bottom_height) = layout::BOTTOM_AREA;
         [
             area(half_width, middle - up, middle + down),
-            area(power_width, height as f32 - power_height, height as f32),
+            area(bottom_width, height as f32 - bottom_height, height as f32),
         ]
     }
 
@@ -141,7 +141,7 @@ impl Scene {
             };
             let y = rect.y + rect.height / 2.0;
             self.font()
-                .text(canvas, layout::POWER_POINTS, (rect.x, y), text, colour);
+                .text(canvas, layout::BOTTOM_POINTS, (rect.x, y), text, colour);
         }
     }
 
@@ -158,7 +158,7 @@ impl Scene {
     fn bottom_line(&self, view: &View) -> Vec<(Rect, &'static str, Key)> {
         let (up, texts) = match view.power {
             None => (
-                layout::POWER_BOTTOM,
+                layout::BOTTOM_UP,
                 vec![
                     ("F1  Restart", Key::Power(Power::Restart)),
                     ("F2  Shut down", Key::Power(Power::ShutDown)),
@@ -172,16 +172,16 @@ impl Scene {
                     Power::ShutDown => "Press F2 or click again to shut down",
                     Power::TextLogin => "Press F3 or click again for the text login",
                 };
-                (layout::CONFIRM_BOTTOM, vec![(text, Key::Power(power))])
+                (layout::CONFIRM_UP, vec![(text, Key::Power(power))])
             }
         };
         let Some(font) = self.font().0 else {
             return vec![];
         };
-        let width = |text| font.width(layout::POWER_POINTS, text);
-        let (height, _) = font.line(layout::POWER_POINTS);
+        let width = |text| font.width(layout::BOTTOM_POINTS, text);
+        let (height, _) = font.line(layout::BOTTOM_POINTS);
         let all: f32 = texts.iter().map(|(text, _)| width(text)).sum();
-        let gaps = (texts.len() - 1) as f32 * layout::POWER_GAP;
+        let gaps = (texts.len() - 1) as f32 * layout::BOTTOM_GAP;
         let mut x = (self.background.width as f32 - all - gaps) / 2.0;
         let y = self.background.height as f32 - up - height / 2.0;
         let mut line = Vec::new();
@@ -194,7 +194,7 @@ impl Scene {
                 height,
             };
             line.push((rect, text, key));
-            x += width + layout::POWER_GAP;
+            x += width + layout::BOTTOM_GAP;
         }
         line
     }
@@ -213,11 +213,8 @@ impl Scene {
         // Nothing that is typed or asked may leave the box.
         let clip = canvas.clip;
         canvas.clip = Area {
-            left: clip.left.max(rect.x.max(0.0) as usize).min(clip.right),
-            right: clip
-                .right
-                .min((rect.x + rect.width).max(0.0) as usize)
-                .max(clip.left),
+            left: (rect.x as usize).clamp(clip.left, clip.right),
+            right: ((rect.x + rect.width) as usize).clamp(clip.left, clip.right),
             ..clip
         };
         let y = rect.y + rect.height / 2.0;
