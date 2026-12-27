@@ -58,7 +58,7 @@ hand in a virtual machine.
 - Only Arch Linux has been tested, with `greetd` 0.10.3 and `cage` 0.3.1.
 - There is no package. You build it from source.
 - The keyboard layout is US unless you [set another one](#configure). Dead keys and Compose
-  do not work.
+  do not work. Num Lock starts off, so press it before you use the keypad.
 - Several monitors have not been tested.
 - Pictures have to be PNG files.
 
@@ -219,7 +219,7 @@ cargo build --release --locked
 sudo install -m 755 -t /usr/local/bin target/release/zgreeter dist/zgreeter-session
 ```
 
-This overwrites `/usr/local/bin/zgreeter-session`, so change its `session` line again. Do **not** copy `dist/zgreeter.toml` again, or it will overwrite your settings.
+This overwrites `/usr/local/bin/zgreeter-session`, so change its `session` line again, and `--env` if you had changed that. Do **not** copy `dist/zgreeter.toml` again, or it will overwrite your settings.
 The update takes effect on the next login screen.
 
 ### Uninstalling
