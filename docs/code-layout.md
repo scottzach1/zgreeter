@@ -32,6 +32,7 @@ crates/zgreeter/examples/
   click.rs                virtual pointer click helper for the headless tests
 
 dist/                     installed files: zgreeter-session, configs, and zgreeter-trial
+dist/arch/PKGBUILD        the Arch package, which .github/workflows/package.yml adds to each release
 dev/check.sh              runs all CI checks locally
 dev/headless.sh           end-to-end tests with real greetd, PAM, cage, and tuigreet in containers
 dev/tools.sh              downloads and verifies pinned check tools

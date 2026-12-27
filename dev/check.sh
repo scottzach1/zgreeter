@@ -40,7 +40,7 @@ session() {
 format() { cargo fmt --check; }
 rules() { ast-grep test --skip-snapshot-tests && ast-grep scan; }
 dependencies() { cargo-deny --locked --all-features check; }
-scripts() { shellcheck dev/*.sh dev/demo/*.sh dev/hooks/* dist/zgreeter-session dist/zgreeter-trial; }
+scripts() { shellcheck dev/*.sh dev/demo/*.sh dev/hooks/* dist/zgreeter-session dist/zgreeter-trial dist/arch/PKGBUILD; }
 workflows() { actionlint && zizmor --offline --quiet .github; }
 leaks() { gitleaks git --no-banner --redact --verbose .; }
 # Asks the provider whether a suspected secret works, so it sends nothing

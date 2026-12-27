@@ -1,1 +1,4 @@
 /target
+# From makepkg.
+/dist/arch/*
+!/dist/arch/PKGBUILD

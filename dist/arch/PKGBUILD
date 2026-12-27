@@ -1,0 +1,65 @@
+# shellcheck shell=bash disable=SC2034,SC2154,SC2164
+# Builds the tagged version, not the files next to it. Run makepkg -si in this folder.
+pkgname=zgreeter
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Wayland login screen for greetd, styled like hyprlock'
+arch=(x86_64)
+url=https://github.com/scottzach1/zgreeter
+license=(BSD-2-Clause)
+# tuigreet takes over when zgreeter fails, and polkit allows restarting and switching VTs. The
+# fonts are the default ones: without any, there is no text.
+depends=(cage glibc greetd greetd-tuigreet kbd libgcc libxkbcommon polkit procps-ng sed sh
+	systemd ttf-dejavu ttf-firacode-nerd)
+makedepends=(cargo git)
+backup=(etc/greetd/zgreeter.toml etc/greetd/zgreeter-trial.toml)
+# The release build has no debug information to split off.
+options=(!debug)
+source=("git+$url.git#tag=v$pkgver")
+# The tag decides. Its commit cannot contain its own checksum.
+sha256sums=(SKIP)
+
+prepare() {
+	cd "$pkgname"
+	cargo fetch --locked --target "$CARCH-unknown-linux-gnu"
+	# The files are written for /usr/local, where a build by hand goes.
+	sed -i 's|/usr/local/bin/|/usr/bin/|g' dist/zgreeter-session dist/zgreeter-trial.toml
+	sed -i 's|sudo dist/zgreeter-trial|sudo zgreeter-trial|' dist/zgreeter-trial.toml
+}
+
+build() {
+	cd "$pkgname"
+	CARGO_TARGET_DIR=target cargo build --release --frozen --bin zgreeter
+}
+
+check() {
+	cd "$pkgname"
+	CARGO_TARGET_DIR=target cargo test --release --frozen
+}
+
+package() {
+	cd "$pkgname"
+	install -Dm 755 -t "$pkgdir/usr/bin" target/release/zgreeter dist/zgreeter-session dist/zgreeter-trial
+	install -Dm 644 -t "$pkgdir/etc/greetd" dist/zgreeter.toml dist/zgreeter-trial.toml
+
+	# The licences of the libraries inside the program have to come with it.
+	local licenses=$pkgdir/usr/share/licenses/$pkgname crate version folder files
+	install -Dm 644 -t "$licenses" LICENSE
+	while read -r crate version _; do
+		[[ $crate != zgreeter* ]] || continue
+		folder=$(echo "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$crate-${version#v}")
+		files=("$folder"/{LICENSE,COPYING,UNLICENSE,NOTICE}*)
+		for file in "${files[@]}"; do
+			[[ ! -f $file ]] || install -Dm 644 -t "$licenses/$crate-${version#v}" "$file"
+		done
+		[[ -d $licenses/$crate-${version#v} ]] || {
+			echo "$crate has no licence file" >&2
+			return 1
+		}
+	done < <(cargo tree --frozen --package zgreeter --edges normal --prefix none | sort -u)
+
+	if grep -r /usr/local "$pkgdir"; then
+		echo "the package must not use /usr/local" >&2
+		return 1
+	fi
+}
