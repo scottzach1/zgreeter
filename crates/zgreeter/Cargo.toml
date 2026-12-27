@@ -1,8 +1,10 @@
 [package]
 name = "zgreeter"
+description = "A login screen for greetd that looks like hyprlock"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [lints]

@@ -174,9 +174,9 @@ mod tests {
         assert_eq!(
             example.mode,
             Some(Mode {
-                width: 5120,
+                width: 2560,
                 height: 1440,
-                hertz: Some(120)
+                hertz: Some(144)
             })
         );
         let defaults = Config::parse(SMALLEST).unwrap();

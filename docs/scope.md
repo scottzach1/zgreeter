@@ -36,11 +36,11 @@ RTX 3080 and an Odyssey G9.
 an unknown setting is an error.
 
 ```toml
-user = "zaci"
+user = "robin"
 session = "river -no-xwayland"
 environment = ["XDG_SESSION_TYPE=wayland"]
 
-mode = "5120x1440@120"  # or the screen's own choice, without this line
+mode = "2560x1440@144"  # or the screen's own choice, without this line
 wallpaper = "/usr/share/backgrounds/falseWallpaper.png"
 picture = "/etc/greetd/zgreeter.png"
 
