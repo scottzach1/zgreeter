@@ -3,18 +3,17 @@
 use std::{
     fs::File,
     os::{fd::AsFd as _, unix::fs::FileExt as _},
-    time::Instant,
 };
 
 use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::{
-    Connection, Dispatch, EventQueue, Proxy as _, QueueHandle, WEnum, delegate_noop,
+    Connection, Dispatch, EventQueue, QueueHandle, WEnum, delegate_noop,
     globals::{GlobalList, GlobalListContents, registry_queue_init},
     protocol::{
         wl_buffer::{self, WlBuffer},
         wl_compositor::WlCompositor,
-        wl_keyboard::{self, KeyState, WlKeyboard},
-        wl_pointer::{self, ButtonState, WlPointer},
+        wl_keyboard::WlKeyboard,
+        wl_pointer::WlPointer,
         wl_registry::{self, WlRegistry},
         wl_seat::{self, Capability, WlSeat},
         wl_shm::{Format, WlShm},
@@ -28,41 +27,17 @@ use wayland_protocols::xdg::shell::client::{
     xdg_wm_base::{self, XdgWmBase},
 };
 use wayland_protocols_wlr::output_management::v1::client::zwlr_output_manager_v1::ZwlrOutputManagerV1;
-use zgreeter_core::login::{Event, Key};
+use zgreeter_core::login::Event;
 
 use crate::{
     draw::{Area, Canvas},
     keyboard::Keyboard,
     mode::Screens,
+    mouse::Mouse,
 };
 
 /// Larger than any screen. Keeps the sizes below in range.
 const MAX_SIDE: i32 = 16384;
-/// From linux/input-event-codes.h.
-const LEFT_BUTTON: u32 = 0x110;
-/// The mouse arrow, with its tip at the top left.
-const ARROW: [&str; 19] = [
-    "#            ",
-    "##           ",
-    "#.#          ",
-    "#..#         ",
-    "#...#        ",
-    "#....#       ",
-    "#.....#      ",
-    "#......#     ",
-    "#.......#    ",
-    "#........#   ",
-    "#.........#  ",
-    "#..........# ",
-    "#......######",
-    "#...#..#     ",
-    "#..# #..#    ",
-    "#.#  #..#    ",
-    "##    #..#   ",
-    "      #..#   ",
-    "       ##    ",
-];
-
 /// Everything that events of the compositor change.
 pub struct App {
     pub screens: Screens,
@@ -81,18 +56,6 @@ pub struct App {
     asked_size: (i32, i32),
     buffers: Vec<Buffer>,
     memory: Option<File>,
-}
-
-/// Where the mouse is, and what it did.
-#[derive(Default)]
-pub struct Mouse {
-    /// None until it moves, so that the arrow does not cover the box at the start.
-    pub place: Option<(f64, f64)>,
-    /// Where the left button was pressed.
-    pub click: Option<(f64, f64)>,
-    /// Of the last time that it came into the window.
-    serial: u32,
-    arrow: Option<WlSurface>,
 }
 
 struct Surface {
@@ -163,7 +126,7 @@ impl App {
         toplevel.set_app_id("zgreeter".into());
         toplevel.set_fullscreen(None);
         surface.commit();
-        self.make_arrow(&compositor, queue)?;
+        self.mouse.make_arrow(&compositor, &self.shm, queue)?;
         self.surface = Some(Surface {
             surface,
             _window: window,
@@ -226,11 +189,7 @@ impl App {
     fn make_buffers(&mut self, canvas: &Canvas, queue: &QueueHandle<Self>) -> Result<(), String> {
         const COUNT: usize = 2;
         let bytes = canvas.pixels.len() * 4;
-        let failed = |error| format!("cannot make a buffer: {error}");
-        let memory = memfd_create("zgreeter", MemfdFlags::CLOEXEC)
-            .map(File::from)
-            .map_err(|error| failed(error.into()))?;
-        memory.set_len((bytes * COUNT) as u64).map_err(failed)?;
+        let memory = shared_memory(bytes * COUNT)?;
         let size = i32::try_from(bytes * COUNT).map_err(|error| error.to_string())?;
         let pool = self.shm.create_pool(memory.as_fd(), size, queue, ());
         for index in 0..COUNT {
@@ -253,45 +212,15 @@ impl App {
         self.memory = Some(memory);
         Ok(())
     }
+}
 
-    /// Our own, as cage has none to offer once it has been hidden.
-    fn make_arrow(
-        &mut self,
-        compositor: &WlCompositor,
-        queue: &QueueHandle<Self>,
-    ) -> Result<(), String> {
-        let failed = |error| format!("cannot make the mouse arrow: {error}");
-        let pixels: Vec<u8> = ARROW
-            .iter()
-            .flat_map(|row| row.bytes())
-            .flat_map(|pixel| match pixel {
-                b'#' => [0x1e, 0x1e, 0x1e, 0xff],
-                b'.' => [0xff; 4],
-                _ => [0; 4],
-            })
-            .collect();
-        let memory = memfd_create("zgreeter-arrow", MemfdFlags::CLOEXEC)
-            .map(File::from)
-            .map_err(|error| failed(error.into()))?;
-        memory.write_all_at(&pixels, 0).map_err(failed)?;
-        let (width, height) = (ARROW[0].len() as i32, ARROW.len() as i32);
-        let pool = self
-            .shm
-            .create_pool(memory.as_fd(), pixels.len() as i32, queue, ());
-        let format = Format::Argb8888;
-        let buffer = pool.create_buffer(0, width, height, width * 4, format, queue, ());
-        pool.destroy();
-        let arrow = compositor.create_surface(queue, ());
-        arrow.attach(Some(&buffer), 0, 0);
-        arrow.damage_buffer(0, 0, width, height);
-        arrow.commit();
-        self.mouse.arrow = Some(arrow);
-        Ok(())
-    }
-
-    fn key(&mut self, key: Option<Key>) {
-        self.events.extend(key.map(Event::Key));
-    }
+/// Memory to share with the compositor.
+pub fn shared_memory(size: usize) -> Result<File, String> {
+    let memory = memfd_create("zgreeter", MemfdFlags::CLOEXEC).map(File::from);
+    memory
+        .map_err(std::io::Error::from)
+        .and_then(|memory| memory.set_len(size as u64).map(|()| memory))
+        .map_err(|error| format!("cannot get memory for a picture: {error}"))
 }
 
 impl Dispatch<WlRegistry, GlobalListContents> for App {
@@ -418,89 +347,6 @@ impl Dispatch<WlSeat, ()> for App {
             }
         } else if app.wl_pointer.is_none() {
             app.wl_pointer = Some(seat.get_pointer(queue, ()));
-        }
-    }
-}
-
-impl Dispatch<WlPointer, ()> for App {
-    fn event(
-        app: &mut Self,
-        pointer: &WlPointer,
-        event: wl_pointer::Event,
-        (): &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        if !pointer.is_alive() {
-            return;
-        }
-        let mouse = &mut app.mouse;
-        match event {
-            wl_pointer::Event::Enter { serial, .. } => {
-                mouse.serial = serial;
-                mouse.place = None;
-                pointer.set_cursor(serial, None, 0, 0);
-            }
-            wl_pointer::Event::Leave { .. } => mouse.place = None,
-            wl_pointer::Event::Motion {
-                surface_x,
-                surface_y,
-                ..
-            } => {
-                if mouse.place.is_none() {
-                    pointer.set_cursor(mouse.serial, mouse.arrow.as_ref(), 0, 0);
-                }
-                mouse.place = Some((surface_x, surface_y));
-            }
-            wl_pointer::Event::Button {
-                button: LEFT_BUTTON,
-                state: WEnum::Value(ButtonState::Pressed),
-                ..
-            } => mouse.click = mouse.place,
-            _ => {}
-        }
-    }
-}
-
-impl Dispatch<WlKeyboard, ()> for App {
-    fn event(
-        app: &mut Self,
-        keyboard: &WlKeyboard,
-        event: wl_keyboard::Event,
-        (): &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        if !keyboard.is_alive() {
-            return;
-        }
-        match event {
-            wl_keyboard::Event::Keymap { fd, size, .. } => {
-                if let Err(error) = app.keyboard.keymap(fd, size) {
-                    app.error = Some(error);
-                }
-            }
-            wl_keyboard::Event::Leave { .. } => app.keyboard.release_all(),
-            wl_keyboard::Event::Key { key, state, .. } => match state {
-                WEnum::Value(KeyState::Pressed) => {
-                    let key = app.keyboard.press(key, Instant::now());
-                    app.key(key);
-                }
-                _ => app.keyboard.release(key),
-            },
-            wl_keyboard::Event::Modifiers {
-                mods_depressed,
-                mods_latched,
-                mods_locked,
-                group,
-                ..
-            } => {
-                app.keyboard
-                    .modifiers(mods_depressed, mods_latched, mods_locked, group);
-                app.events.push(Event::CapsLock(app.keyboard.caps_lock()));
-            }
-            wl_keyboard::Event::RepeatInfo { rate, delay } => app.keyboard.repeat(rate, delay),
-            _ => {}
         }
     }
 }

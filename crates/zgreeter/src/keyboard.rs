@@ -6,8 +6,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+use wayland_client::{
+    Connection, Dispatch, Proxy as _, QueueHandle, WEnum,
+    protocol::wl_keyboard::{self, KeyState, WlKeyboard},
+};
 use xkbcommon::xkb;
-use zgreeter_core::{login::Key, view::Power};
+use zgreeter_core::{
+    login::{Event, Key},
+    view::Power,
+};
+
+use crate::window::App;
 
 /// Wayland's keys start at 0, and those of xkbcommon at 8.
 const OFFSET: u32 = 8;
@@ -151,6 +160,49 @@ impl Keyboard {
                 .key_char()
                 .filter(|letter| !letter.is_control())
                 .map(Key::Letter),
+        }
+    }
+}
+
+impl Dispatch<WlKeyboard, ()> for App {
+    fn event(
+        app: &mut Self,
+        keyboard: &WlKeyboard,
+        event: wl_keyboard::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if !keyboard.is_alive() {
+            return;
+        }
+        match event {
+            wl_keyboard::Event::Keymap { fd, size, .. } => {
+                if let Err(error) = app.keyboard.keymap(fd, size) {
+                    app.error = Some(error);
+                }
+            }
+            wl_keyboard::Event::Leave { .. } => app.keyboard.release_all(),
+            wl_keyboard::Event::Key { key, state, .. } => match state {
+                WEnum::Value(KeyState::Pressed) => {
+                    let key = app.keyboard.press(key, Instant::now());
+                    app.events.extend(key.map(Event::Key));
+                }
+                _ => app.keyboard.release(key),
+            },
+            wl_keyboard::Event::Modifiers {
+                mods_depressed,
+                mods_latched,
+                mods_locked,
+                group,
+                ..
+            } => {
+                app.keyboard
+                    .modifiers(mods_depressed, mods_latched, mods_locked, group);
+                app.events.push(Event::CapsLock(app.keyboard.caps_lock()));
+            }
+            wl_keyboard::Event::RepeatInfo { rate, delay } => app.keyboard.repeat(rate, delay),
+            _ => {}
         }
     }
 }
