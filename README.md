@@ -156,8 +156,9 @@ Do not run it over SSH while nobody is logged in: it also restarts a login scree
 waiting on VT 1.
 
 **The trial does not start your session,** so it does not notice a wrong `session`. Check
-the command before you go on. If it is wrong, each login leads straight back to
-the login screen. The way out is a text login with `Ctrl+Alt+F2`.
+the command before you go on. If it is wrong, each login leads straight back to the login
+screen. The way out is to choose another session in `tuigreet`, or a text login with
+`Ctrl+Alt+F2`.
 
 ### Use it
 

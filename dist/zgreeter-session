@@ -17,7 +17,7 @@ trial="sh -c 'echo The text login works. Your session comes back soon.; sleep 12
 
 # Read without zgreeter, as that may be what is broken. If the line is empty, or not as simple
 # as in the example, tuigreet uses the sessions that are installed.
-session=$(/usr/bin/sed -n 's/^session *= *"\([^"\\]*\)" *$/\1/p' /etc/greetd/zgreeter.toml)
+session=$(/usr/bin/sed -n '/^session *= *"\([^" \\][^"\\]*\)" *$/{s//\1/p;q}' /etc/greetd/zgreeter.toml)
 [ "${1-}" != --trial ] || session=$trial
 set -- --time --asterisks --greeting 'Text login, see journalctl -t zgreeter'
 [ -z "$session" ] || set -- "$@" --env XDG_SESSION_TYPE=wayland --cmd "$session"

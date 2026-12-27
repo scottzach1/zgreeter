@@ -213,6 +213,7 @@ mod tests {
             .replace("user = \"\"", "user = \"me\"")
             .replace("session = \"\"", "session = \"sway\"");
         Config::parse(&filled).unwrap();
+        // Uncomments the settings, which have no space after the #, but not the texts.
         let config = Config::parse(&filled.replace("\n#", "\n").replace("\n ", "\n# ")).unwrap();
         assert!(config.mode.is_some() && config.wallpaper.is_some() && config.picture.is_some());
     }
