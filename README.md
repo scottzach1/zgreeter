@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/media/banner.webp" alt="zgreeter — A Wayland login screen for greetd, like hyprlock">
+  <img src="docs/media/banner.webp" alt="zgreeter: Wayland login screen for greetd, styled like hyprlock">
 </h1>
 
 <p align="center">
