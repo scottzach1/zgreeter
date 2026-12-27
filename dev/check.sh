@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs every check that CI runs, in parallel. Usage: dev/check.sh [BASE]
-# BASE is the commit or branch to compare commit messages with.
+# Runs every check that CI runs, in parallel. Usage: dev/check.sh [BASE [CHECK...]]
+# BASE is the commit or branch to compare commit messages with. Without a CHECK it runs all.
 # The checks are called through the list below.
 # shellcheck disable=SC2329
 set -uo pipefail
@@ -11,13 +11,20 @@ tools=$(dev/tools.sh) || exit 1
 PATH=$tools:$PATH
 # Installs the toolchain first if needed, so parallel checks do not race to.
 rustc --version >/dev/null || exit 1
+all=(units session lints format rules dependencies scripts workflows leaks live_secrets commits)
+checks=("${@:2}")
+[ "${#checks[@]}" -gt 0 ] || checks=("${all[@]}")
+for check in "${checks[@]}"; do
+	[[ " ${all[*]} " == *" $check "* ]] || {
+		echo "there is no check '$check', only: ${all[*]}" >&2
+		exit 1
+	}
+done
 logs=$(mktemp -d)
 trap 'rm -r "$logs"' EXIT
 
-code() {
-	cargo clippy --quiet --all-targets --locked -- -D warnings &&
-		cargo test --quiet --locked
-}
+lints() { cargo clippy --quiet --all-targets --locked -- -D warnings; }
+units() { cargo test --quiet --locked; }
 # Logging in with the real greetd. Only CI has to have docker.
 session() {
 	if [ -z "${CI:-}" ] && ! docker info >/dev/null 2>&1; then
@@ -28,7 +35,7 @@ session() {
 format() { cargo fmt --check; }
 rules() { ast-grep test --skip-snapshot-tests && ast-grep scan; }
 dependencies() { cargo-deny --locked --all-features check; }
-scripts() { shellcheck dev/*.sh dev/hooks/* dist/zgreeter-session dist/zgreeter-trial; }
+scripts() { shellcheck dev/*.sh dev/demo/*.sh dev/hooks/* dist/zgreeter-session dist/zgreeter-trial; }
 workflows() { actionlint && zizmor --offline --quiet .github; }
 leaks() { gitleaks git --no-banner --redact --verbose .; }
 # Asks the provider whether a suspected secret works, so it sends nothing
@@ -43,7 +50,6 @@ commits() {
 	done
 }
 
-checks=(code session format rules dependencies scripts workflows leaks live_secrets commits)
 pids=()
 for check in "${checks[@]}"; do
 	"$check" >"$logs/$check" 2>&1 &

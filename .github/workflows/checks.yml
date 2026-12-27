@@ -2,6 +2,8 @@ name: checks
 
 on:
   pull_request:
+  push:
+    branches: [main]
   schedule:
     # Weekly, to catch newly published advisories.
     - cron: "17 18 * * 0"
@@ -14,7 +16,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job, because GitHub rounds each job up to a whole minute.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -28,4 +29,4 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install --yes libxkbcommon-dev
-      - run: dev/check.sh
+      - run: dev/check.sh origin/main lints format rules dependencies scripts workflows leaks live_secrets commits
