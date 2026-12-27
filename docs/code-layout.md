@@ -38,6 +38,7 @@ dev/tools.sh              downloads and verifies pinned check tools
 dev/rules/                ast-grep rules enforcing architectural boundaries
 dev/hooks/                git pre-commit (gitleaks) and commit-msg hooks
 dev/demo/                 record.sh and record-inside.sh record the README animations in a container; banner.sh and banner.html render the banner
+docs/release-notes/      the text of each release
 docs/media/               banner and recorded login animations for the README
 ```
 

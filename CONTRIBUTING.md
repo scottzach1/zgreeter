@@ -33,8 +33,9 @@ dev/check.sh
 
 `dev/check.sh` calls `dev/tools.sh` to download the pinned x86_64 Linux tools it needs
 (`actionlint`, `ast-grep`, `cargo-deny`, `gitleaks`, `shellcheck`, `trufflehog`, `zizmor`)
-into `${XDG_CACHE_HOME:-$HOME/.cache}/zgreeter-tools/bin`, verifying the SHA-256 checksums
-of both the downloaded archive and the extracted program on every run.
+into `${XDG_CACHE_HOME:-$HOME/.cache}/zgreeter-tools/bin`, verifying the SHA-256 checksum
+of an archive when it is downloaded, and that of every program on every run. `units`,
+`session`, `lints` and `format` do not need them.
 
 The `session` check runs `dev/headless.sh` against the real `greetd`, PAM, `cage`, and
 `tuigreet` in containers and needs Docker. If Docker is not available, `dev/check.sh` skips

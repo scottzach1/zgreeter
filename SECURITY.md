@@ -17,7 +17,8 @@ Include:
 
 ## Supported versions
 
-Only the latest release receives security fixes.
+Only the latest release receives security fixes, or the latest `main` while there is no
+release yet.
 
 ## Response time
 

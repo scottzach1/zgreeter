@@ -16,7 +16,8 @@ that simple model.
 3. **The password goes to greetd and nowhere else,** and is overwritten as soon as it is
    sent.
 4. **Small.** It runs before anyone has logged in, so every part has to earn its place.
-5. **hyprlock is the visual reference.** Its default sizes, proportions, and blur.
+5. **hyprlock is the visual reference.** Everything is drawn the way hyprlock 0.9.8 draws it.
+   The sizes and positions are those of the author's own hyprlock config.
 
 ## What it does
 
@@ -66,7 +67,8 @@ the defaults. `user` and `session` are required; `environment` defaults to `[]`;
 supported refresh rate) or `WIDTHxHEIGHT@HZ` (highest supported refresh rate up to `HZ`).
 
 A wallpaper, picture, or font that cannot be read is left out or replaced, with a line in
-the log, and does not stop login.
+the log, and does not stop login. Without a wallpaper, the background is the colour `base`.
+The default wallpaper is a file of the author's, so set your own.
 
 ## Out of scope
 
@@ -79,12 +81,13 @@ the log, and does not stop login.
 | Multi-monitor layouts | Built and tested for a single monitor; more may work, but are untested |
 | An on-screen keyboard or screen reader | Not implemented (`tuigreet` has none of these either) |
 | Image formats other than PNG | Convert images to PNG |
+| A package for a distribution | Building from source |
 
 ## Known limits
 
 - Letters come straight from the XKB keymap, without dead keys or Compose sequences. The
-  keyboard layout comes from `cage`, which defaults to US unless `XKB_DEFAULT_LAYOUT` is
-  set in its environment.
+  keyboard layout comes from `cage`, which uses US unless `XKB_DEFAULT_LAYOUT` is set, for
+  example in `/etc/environment`.
 - Num Lock starts off, so keypad digits do nothing until Num Lock is pressed.
 - The session keeps the display mode that zgreeter sets only if the session's compositor
   preserves it. Compositors that configure outputs themselves (such as `river`) still need

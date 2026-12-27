@@ -53,5 +53,5 @@ pushes to `main`, and weekly (to catch newly published advisories and Arch packa
 | Workflow mistakes and vulnerabilities | actionlint, zizmor | Behaviour inside the actions themselves |
 | Shell scripts | ShellCheck | |
 
-`dev/tools.sh` downloads these tools at fixed versions and verifies the SHA-256 checksums
-of both the archive and the program on every run.
+`dev/tools.sh` downloads these tools at fixed versions. It verifies the SHA-256 checksum of an
+archive when it is downloaded, and that of every program on every run.

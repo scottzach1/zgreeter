@@ -117,7 +117,9 @@ high refresh rates.
 The shared-memory buffer is written through its file descriptor (`write_all_at`) rather
 than memory-mapped, which would require `unsafe`.
 
-**Matching hyprlock 0.9.8.** Sizes follow its source code rather than screen measurements:
+**Matching hyprlock 0.9.8.** The sizes and positions are those of the author's `hyprlock.conf`,
+and how they turn into pixels follows hyprlock's source code. Only contrast and brightness are
+hyprlock's defaults. The picture, and the clock above it, are zgreeter's own:
 
 | Part | How |
 |---|---|
@@ -190,4 +192,4 @@ Checked on 2026-12-27.
 |---|---|
 | `cage` breaks with NVIDIA after an update to either | Automatic fallback to `tuigreet` |
 | Switching display modes makes the screen black briefly | Expected on mode changes; nothing is drawn until the mode change settles (or times out after three seconds) |
-| hyprlock changes its default look | Compare again; all layout and colour numbers live in `crates/core/src/layout.rs` and `crates/core/src/config.rs` |
+| hyprlock changes how it draws | Compare again; all layout and colour numbers live in `crates/core/src/layout.rs` and `crates/core/src/config.rs` |
