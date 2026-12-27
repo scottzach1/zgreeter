@@ -123,9 +123,9 @@ shows up instead of zgreeter. The rest is optional:
 
 See [docs/scope.md](docs/scope.md#config) for all settings and defaults.
 
-`/usr/local/bin/zgreeter-session` has a second copy of the session command, for the fallback
-`tuigreet`. Change the line `session='river -no-xwayland'` to match your session. If you
-changed `environment`, change `--env` in the last line too.
+The fallback `tuigreet` starts the same `session`, if that line is as simple as in the
+example. Otherwise it offers the sessions that are installed. It does not use `environment`,
+only `XDG_SESSION_TYPE=wayland`.
 
 **If your keyboard is not US,** set its layout before you try zgreeter. Otherwise the right
 password can count as a wrong one. Add a line such as this to `/etc/environment`, which also
@@ -156,7 +156,7 @@ Do not run it over SSH while nobody is logged in: it also restarts a login scree
 waiting on VT 1.
 
 **The trial does not start your session,** so it does not notice a wrong `session`. Check
-the command in both files before you go on. If it is wrong, each login leads straight back to
+the command before you go on. If it is wrong, each login leads straight back to
 the login screen. The way out is a text login with `Ctrl+Alt+F2`.
 
 ### Use it
@@ -218,8 +218,8 @@ cargo build --release --locked
 sudo install -m 755 -t /usr/local/bin target/release/zgreeter dist/zgreeter-session
 ```
 
-This overwrites `/usr/local/bin/zgreeter-session`, so change its `session` line again, and `--env` if you had changed that. Do **not** copy `dist/zgreeter.toml` again, or it will overwrite your settings.
-The update takes effect on the next login screen.
+Do **not** copy `dist/zgreeter.toml` again, or it will overwrite your settings. The update
+takes effect on the next login screen.
 
 ### Uninstalling
 

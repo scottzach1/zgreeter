@@ -39,7 +39,7 @@ and an unknown setting is an error.
 
 ```toml
 user = "robin"
-session = "river -no-xwayland"
+session = "sway"
 environment = ["XDG_SESSION_TYPE=wayland"]
 
 mode = "2560x1440@144"  # or the screen's own choice, without this line
@@ -91,8 +91,9 @@ the log, and does not stop login. Without a wallpaper, the background is the col
 - The session keeps the display mode that zgreeter sets only if the session's compositor
   preserves it. Compositors that configure outputs themselves (such as `river`) still need
   to set their own mode on startup.
-- The fallback `tuigreet` has its own copy of the session command in
-  `/usr/local/bin/zgreeter-session`.
+- The fallback `tuigreet` uses `session` only if it is on one line, in double quotes, without
+  a backslash or a comment. Otherwise it offers the installed sessions. It ignores
+  `environment` and only sets `XDG_SESSION_TYPE=wayland`.
 
 ## Decisions
 

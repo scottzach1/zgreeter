@@ -8,12 +8,17 @@
 #
 # With --trial, the right password only shows a text, and then the trial is over. After one in
 # tuigreet it waits, as greetd would start all of this again.
-session='river -no-xwayland'
-[ "${1-}" != --trial ] || session="sh -c 'echo The text login works. Your session comes back soon.; sleep 120'"
+trial="sh -c 'echo The text login works. Your session comes back soon.; sleep 120'"
 
 /usr/bin/systemd-cat -t zgreeter /usr/bin/cage -s -- /usr/local/bin/zgreeter "$@" && exit
 
 # A login that zgreeter had begun would keep tuigreet from beginning another one.
 /usr/local/bin/zgreeter --cancel
-exec /usr/bin/tuigreet --time --asterisks --greeting 'Text login, see journalctl -t zgreeter' \
-	--env XDG_SESSION_TYPE=wayland --cmd "$session"
+
+# Read without zgreeter, as that may be what is broken. If the line is empty, or not as simple
+# as in the example, tuigreet uses the sessions that are installed.
+session=$(/usr/bin/sed -n 's/^session *= *"\([^"\\]*\)" *$/\1/p' /etc/greetd/zgreeter.toml)
+[ "${1-}" != --trial ] || session=$trial
+set -- --time --asterisks --greeting 'Text login, see journalctl -t zgreeter'
+[ -z "$session" ] || set -- "$@" --env XDG_SESSION_TYPE=wayland --cmd "$session"
+exec /usr/bin/tuigreet "$@"

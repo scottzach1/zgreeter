@@ -206,6 +206,18 @@ mod tests {
     }
 
     #[test]
+    fn the_shipped_config_only_needs_filling_in() {
+        let shipped = include_str!("../../../dist/zgreeter.toml");
+        assert!(Config::parse(shipped).is_err());
+        let filled = shipped
+            .replace("user = \"\"", "user = \"me\"")
+            .replace("session = \"\"", "session = \"sway\"");
+        Config::parse(&filled).unwrap();
+        let config = Config::parse(&filled.replace("\n#", "\n").replace("\n ", "\n# ")).unwrap();
+        assert!(config.mode.is_some() && config.wallpaper.is_some() && config.picture.is_some());
+    }
+
+    #[test]
     fn refuses_mistakes() {
         for text in [
             "",

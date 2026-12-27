@@ -89,7 +89,7 @@ shell.
 
 | Failure | What happens |
 |---|---|
-| `cage` or `zgreeter` cannot start | `tuigreet` |
+| `cage` or `zgreeter` cannot start, or the config is empty or has a mistake | `tuigreet` |
 | `zgreeter` crashes, including during a login | `tuigreet`, after the half-finished login is cancelled |
 | Configured display mode takes more than three seconds or is refused | `zgreeter` logs a message and keeps the screen's current mode |
 | No window appears within ten seconds | `zgreeter` exits with an error, so `tuigreet` |

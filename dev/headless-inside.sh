@@ -52,9 +52,6 @@ cat >/usr/local/bin/test-session <<-'SH'
 	echo "$(id -un) $XDG_SESSION_TYPE $1" >>/tmp/session
 	until [ -e /tmp/end ]; do sleep 0.1; done
 SH
-# What tuigreet starts.
-# shellcheck disable=SC2016
-printf '#!/bin/sh\nexec test-session "river $1"\n' >/usr/local/bin/river
 chmod 755 /usr/local/bin/* /usr/bin/systemctl /usr/bin/systemd-cat
 
 # A container may not raise limits.
@@ -118,7 +115,9 @@ stop() {
 	eventually "greetd does not end" bash -c '! pgrep -x "greetd|cage|zgreeter|tuigreet"'
 	rm -rf "${runtime:?}"/* /run/faillock/me
 }
+# With the session from the config, unless it is told another one.
 tuigreet_logs_in() {
+	local expected="me wayland ${1:-two words}"
 	eventually "tuigreet does not start" pgrep -x tuigreet
 	eventually "tuigreet shows nothing" screen_says Username
 	tmux send-keys -t greetd -l me
@@ -127,6 +126,7 @@ tuigreet_logs_in() {
 	tmux send-keys -t greetd -l "$password"
 	tmux send-keys -t greetd Enter
 	eventually "tuigreet cannot log in" sessions 1
+	[[ $(cat /tmp/session) == "$expected" ]] || fail "the wrong session: $(cat /tmp/session)"
 }
 
 case $part in
@@ -214,8 +214,13 @@ case $part in
 	# The config as it is installed, before anybody has filled it in.
 	config)
 		cp dist/zgreeter.toml /etc/greetd/zgreeter.toml
+		mkdir -p /usr/share/wayland-sessions
+		rm -f /usr/share/wayland-sessions/*
+		printf '[Desktop Entry]\nName=Test\nExec=test-session installed\n' \
+			>/usr/share/wayland-sessions/test.desktop
 		start
-		tuigreet_logs_in
+		tuigreet_logs_in installed
+		grep -q "user is empty" /var/log/zgreeter || fail "zgreeter ended for another reason"
 		;;
 	# cage is not installed, or cannot start.
 	no-cage)
