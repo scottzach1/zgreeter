@@ -1,6 +1,6 @@
 # Scope
 
-**Status:** proposed in #1. The decisions behind it are at the end.
+**Status:** agreed in #1, and built. The decisions behind it are at the end.
 
 ## Goal
 
@@ -19,16 +19,16 @@ RTX 3080 and an Odyssey G9.
 
 ## What it does
 
-| Area | What | Milestone |
-|---|---|---|
-| Look | Blurred wallpaper, clock, picture, name, password box | M1 |
-| Other users | F4, or a click on the name, asks for a user name, for half a minute. They get the same session, and a letter instead of the picture | M3 |
-| Mouse | The name and the keys at the bottom can be clicked | M3 |
-| Login | Straight to the password. Wrong ones and messages from PAM are shown, and another try is possible | M2 |
-| Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it | M2 |
-| Screen | Picks the configured mode, since the G9 prefers a wrong one | M2 |
-| Fallback | tuigreet | M2 |
-| Keys | F1 restarts, F2 shuts down, and F3 changes to tuigreet, each only when pressed twice. A dim line at the bottom of the screen says so | M2 |
+| Area | What |
+|---|---|
+| Look | Blurred wallpaper, clock, picture, name, password box |
+| Other users | F4, or a click on the name, asks for a user name, for half a minute. They get the same session, and a letter instead of the picture |
+| Mouse | The name and the keys at the bottom can be clicked |
+| Login | Straight to the password. Wrong ones and messages from PAM are shown, and another try is possible |
+| Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it |
+| Screen | Picks the configured mode, since the G9 prefers a wrong one |
+| Fallback | tuigreet |
+| Keys | F1 restarts, F2 shuts down, and F3 changes to tuigreet, each only when pressed twice. A dim line at the bottom of the screen says so |
 
 ## Config
 
@@ -86,8 +86,6 @@ the login.
 - The fallback has its own copy of the session command, in `zgreeter-session`.
 
 ## Decisions
-
-Proposed in #1. Numbers 1 to 3 were agreed with the user beforehand.
 
 1. **One user,** from the config.
 2. **Dark all day** in the first version.

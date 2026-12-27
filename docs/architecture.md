@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** proposed in #1, and built. Not yet used on real hardware.
+**Status:** agreed in #1, and built.
 
 ## Shape
 
@@ -29,8 +29,11 @@ greeter says.
 | `draw` | Pictures, blur, text and rounded boxes, into memory |
 | `scene` | Puts the login screen together from those |
 | `window` | The fullscreen window and its buffers |
+| `display` | Draws the scene again when something has changed |
 | `keyboard` | From key presses to letters, with repeat |
+| `mouse` | Where it is, its clicks, and its arrow |
 | `mode` | Asks the compositor for the configured mode |
+| `greeter` | Passes events to the login in `core`, and carries out its effects |
 | `greetd` | The socket |
 | `programs` | The only place that starts programs, which is `systemctl` |
 
@@ -93,8 +96,10 @@ greetd joins the session command with spaces and gives it to `/bin/sh`, after lo
 
 **The half-finished login.** If a greeter dies, greetd 0.10.3 does not cancel the login that
 it had begun, and would tell tuigreet that one is already being configured.
-`zgreeter-session` therefore runs `zgreeter --cancel` first. `dev/headless.sh` tests crashes of
-both, a config with a mistake, a missing cage, and F3. The others are not tested.
+`zgreeter-session` therefore runs `zgreeter --cancel` first.
+
+`dev/headless.sh` tests crashes of both, a config with a mistake, a missing cage, and F3. A
+cage that hangs was tested in a virtual machine. The others are not tested.
 
 ## Drawing
 
@@ -141,11 +146,11 @@ Polkit has to run. Without it, logind refuses to restart, to shut down and to sw
 | Level | What | When |
 |---|---|---|
 | Unit | `core`: every order of events, config, damaged messages, clearing the secret | Every change |
-| Pictures | Every state drawn to a PNG with `cargo run --example picture` | When the look changes |
-| Headless | The real greetd, PAM, cage and tuigreet in a container, with a virtual keyboard. Also looks for the password in memory and in the log | Every change |
+| Pictures | Every state drawn to a PNG with `cargo run --release --example picture` | When the look changes |
+| Headless | The real greetd, PAM, cage and tuigreet in a container, with a virtual keyboard and mouse. Also looks for the password in memory and in the log | Every change |
 | Fuzz | Config, greetd's messages | Once, in the review before daily use |
 | Virtual machine | systemd, logind, real modes, VTs, restarting. By hand, as a boot takes a minute | Before a release, and when the start or the mode changes |
-| Real session | The G9, NVIDIA, switching VTs | Before it replaces tuigreet |
+| Real session | The G9, NVIDIA, switching VTs. With `dist/zgreeter-trial` | Before installing a change to the start or the mode |
 
 ## Verified
 
@@ -165,7 +170,7 @@ Checked on 2026-12-27.
 | tuigreet appears on VT 1 after a crash of zgreeter or cage, a mistake in the config, and without cage | Virtual machine |
 | The trial runs next to a session, which stays as it is. From a terminal it needs `systemd-run`, as logind gives no seat to a process that is in a session already | Virtual machine |
 | The trial leads back to the session after the right password or by itself, also when cage hangs | Virtual machine, with cage stopped by a signal |
-| cage runs with the RTX 3080, and lists 5120×1440 at 120 Hz for the G9 | The trial on the real computer, where a login worked |
+| cage runs with the RTX 3080, and lists 5120×1440 at 120 Hz for the G9 | Its log on the real computer, where logging in after a restart works |
 | The mouse can click everything at the bottom, and the name | The headless test, and a virtual machine |
 | The power button shuts down when cage hangs | The same, within five seconds |
 | The password is gone from memory once it is sent | The headless test finds it while it is typed, and not while greetd is stopped before the answer |

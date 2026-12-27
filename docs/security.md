@@ -1,6 +1,6 @@
 # Security
 
-**Status:** proposed in #1, and built. #10 is the review of it.
+**Status:** agreed in #1, and built. Reviewed in #10.
 
 zgreeter runs as the user `greeter`, before anyone has logged in, and is given the login
 password.
@@ -40,8 +40,8 @@ zgreeter uses no network.
 
 ## Checks
 
-`dev/check.sh` runs all of these, locally and on every pull request. The pull request
-workflow also runs weekly, to catch new advisories.
+`dev/check.sh` runs all of these, locally and on every pull request. CI also runs it weekly,
+to catch new advisories.
 
 | Check | Tool | What it does not see |
 |---|---|---|
@@ -54,4 +54,4 @@ workflow also runs weekly, to catch new advisories.
 | Shell scripts | ShellCheck | |
 
 `dev/tools.sh` downloads the tools at fixed versions, and verifies the programs every
-time. The whole project gets a review before daily use, in #10.
+time. The whole project was reviewed in #10.

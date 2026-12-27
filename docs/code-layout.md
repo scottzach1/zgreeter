@@ -1,7 +1,7 @@
 # Code layout
 
-**Status:** proposed in #1, and built. [Architecture](architecture.md) says what the parts do and why.
-This says where the code goes, what passes between the parts, and the order of work.
+**Status:** agreed in #1, and built. [Architecture](architecture.md) says what the parts do and why.
+This says where the code goes, and what passes between the parts.
 
 ## Files
 
@@ -15,17 +15,24 @@ crates/core/src/          no Wayland, sockets, files, processes or clock
   layout.rs               where everything goes, and hyprlock's numbers
 
 crates/zgreeter/src/
-  main.rs                 arguments, the main loop, carrying out effects
+  main.rs                 arguments, and the main loop
+  greeter.rs              Greeter: runs the login, and carries out its effects
+  display.rs              Display: draws again when something has changed
+  scene.rs                Scene: the login screen, and what a click hits
   draw.rs                 Canvas: blending, blur, text, rounded boxes
-  scene.rs                the login screen
-  window.rs               the surface and its buffers
+  window.rs               App: the surface, its buffers, and what the compositor says
   keyboard.rs             xkbcommon, repeating
+  mouse.rs                clicks, and the arrow
   mode.rs                 the screen mode
   greetd.rs               the socket
   programs.rs             the only place that starts programs
 
-crates/zgreeter/examples/ picture: every state as a PNG
+crates/zgreeter/examples/
+  picture.rs              every state as a PNG
+  click.rs                a virtual mouse, for the tests
+
 dist/                     what is installed: zgreeter-session and the configs. And zgreeter-trial
+dev/check.sh              every check, which is also what CI runs
 dev/headless.sh           the whole program with the real greetd, in containers
 ```
 
@@ -34,10 +41,10 @@ dev/headless.sh           the whole program with the real greetd, in containers
 ```rust
 // core::login
 enum Event { Key(Key), CapsLock(bool), Response(Response), PowerFailed, Tick }
-enum Key { Letter(char), Backspace, Clear, Enter, Power(Power) }
+enum Key { Letter(char), Backspace, Clear, Enter, OtherUser, Power(Power) }
 enum Effect {
     Send(Request),
-    Finish,                         // the session is scheduled, so exit
+    Finish,                         // the session is scheduled, or a trial is over, so exit
     Power(Power),
 }
 impl Login {
@@ -47,7 +54,14 @@ impl Login {
 }
 
 // core::view. The length of a secret, but not the secret.
-struct View<'a> { state: BoxState, content: Content<'a>, message: &'a str, power: Option<Power> }
+struct View<'a> {
+    user: &'a str,
+    has_picture: bool,
+    state: BoxState,
+    content: Content<'a>,
+    message: &'a str,
+    power: Option<Power>,           // pressed once
+}
 enum BoxState { Ready, Checking, Failed }
 enum Content<'a> { Prompt(&'a str), Dots(usize), Text(&'a str) }
 
@@ -62,14 +76,3 @@ afterwards, so that the message to greetd leaves nothing behind either.
 
 Functions return `Result<_, String>` with a message for the log, as in zbspwm. An error that
 reaches `main` ends the program with 1, and tuigreet takes over.
-
-## Order of work
-
-Each line is a pull request. They are reviewed and merged one after the other.
-
-| Pull request | Issues | Works afterwards |
-|---|---|---|
-| Checks, rules and CI | #2 | `dev/check.sh` |
-| Config, layout and drawing | #3, #4 | Pictures of every state, **for approval** |
-| Messages, secret, login, window, keyboard, greetd, power, fallback, headless tests | #4 to #9 | Logging in, in a container |
-| Security review | #10 | Ready to install, which is #11 |

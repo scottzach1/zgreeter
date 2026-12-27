@@ -5,9 +5,9 @@ looks like my lock screen: a blurred wallpaper, a clock, a picture, and one pass
 
 ## Status
 
-It works on my computer in a trial, and is not my real login screen yet.
-See [docs/scope.md](docs/scope.md), [docs/architecture.md](docs/architecture.md),
-[docs/code-layout.md](docs/code-layout.md) and [docs/security.md](docs/security.md).
+It has been my login screen since 2026-12-27. See [docs/scope.md](docs/scope.md),
+[docs/architecture.md](docs/architecture.md), [docs/code-layout.md](docs/code-layout.md)
+and [docs/security.md](docs/security.md).
 
 ## Install
 
@@ -32,9 +32,9 @@ sudo dist/zgreeter-trial
 ```
 
 It shows up on VT 3. Your session comes back by itself after the right password, or after two
-minutes, even if the screen stays black. One wrong password should turn the box red. Not three, because PAM counts
-them and locks the account for ten minutes, also for sudo and the lock screen. F1 and
-F2 do nothing.
+minutes, even if the screen stays black. One wrong password should turn the box red. Do not
+try three, because PAM then locks the account for ten minutes, also for sudo and the lock
+screen. F1 and F2 do nothing.
 
 **Then use it,** in `/etc/greetd/config.toml`, from the next restart. Logging out is not enough,
 as greetd reads its config only once:
