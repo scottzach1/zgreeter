@@ -12,8 +12,9 @@ docker build --quiet --tag zgreeter-headless - <dev/headless.Dockerfile >/dev/nu
 parts=(login power locked zgreeter-ABRT zgreeter-KILL cage-SEGV config no-cage no-looks trial text other mouse)
 pids=()
 for part in "${parts[@]}"; do
-	# SYS_PTRACE, to look for the password in the memory of zgreeter.
-	docker run --rm --init --network none --cap-add SYS_PTRACE \
+	# SYS_PTRACE, to look for the password in the memory of zgreeter. The limit of 1 keeps the
+	# computer from collecting a crash report of cage, which can take longer than the test waits.
+	docker run --rm --init --network none --cap-add SYS_PTRACE --ulimit core=1 \
 		--volume "$PWD:/src:ro" --volume "$shots:/shots" --workdir /src \
 		zgreeter-headless timeout 60 dev/headless-inside.sh "$part" &
 	pids+=("$!")
