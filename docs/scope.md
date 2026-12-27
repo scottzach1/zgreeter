@@ -1,39 +1,40 @@
 # Scope
 
-**Status:** agreed in [#1], and built. The decisions behind it are at the end.
-
 ## Goal
 
-A login screen for greetd that looks like the lock screen, so that starting the computer
-and unlocking it feel the same. Built for one user on one machine: river with zbspwm, an
-RTX 3080 and an Odyssey G9.
+A small Wayland login screen for [greetd](https://git.sr.ht/~kennylevinsen/greetd) that
+matches [hyprlock](https://github.com/hyprwm/hyprlock)'s look, so starting the computer and
+unlocking it feel the same. It was originally built for a single-user Wayland desktop
+running `river` on an NVIDIA RTX 3080 and a Samsung Odyssey G9 monitor, and stays focused on
+that simple model.
 
 ## Principles
 
 1. **greetd decides who gets in.** zgreeter only draws and passes on answers. A mistake in
    it must never let anyone in without the password.
-2. **There is always a way to log in.** If zgreeter fails, tuigreet takes over.
-3. **The password goes to greetd and nowhere else,** and is forgotten as soon as it is sent.
+2. **There is always a way to log in.** If zgreeter fails, `tuigreet` takes over.
+3. **The password goes to greetd and nowhere else,** and is overwritten as soon as it is
+   sent.
 4. **Small.** It runs before anyone has logged in, so every part has to earn its place.
-5. **The lock screen is the reference.** hyprlock's own sizes, colours and blur.
+5. **hyprlock is the visual reference.** Its default sizes, proportions, and blur.
 
 ## What it does
 
 | Area | What |
 |---|---|
-| Look | Blurred wallpaper, clock, picture, name, password box |
-| Other users | F4, or a click on the name, asks for a user name, for half a minute. They get the same session, and a letter instead of the picture |
-| Mouse | The name and the keys at the bottom can be clicked |
-| Login | Straight to the password. Wrong ones and messages from PAM are shown, and another try is possible |
-| Other questions | PAM can ask anything, such as for a new password or a code. Each gets the same box, with its question in it |
-| Screen | Picks the configured mode, since the G9 prefers a wrong one |
-| Fallback | tuigreet |
-| Keys | F1 restarts, F2 shuts down, and F3 changes to tuigreet, each only when pressed twice. A dim line at the bottom of the screen says so |
+| Look | Blurred wallpaper, clock, round user picture, name, password box |
+| Other users | `F4`, or a click on the name, asks for a user name (up to 32 characters, timing out after 30 seconds without input). Other users get the same session, and their initial letter in place of the picture when a picture is configured |
+| Mouse | The name and the labels along the bottom can be clicked |
+| Login | Straight to the password for the configured user. Wrong passwords and messages from PAM are shown, and another try is possible |
+| Other questions | PAM can ask anything, such as for a new password or a verification code. Each gets the same box, with its prompt in it |
+| Screen | Optionally asks the compositor for a configured display mode, for monitors whose preferred EDID mode is not the desired one |
+| Fallback | `tuigreet` |
+| Keys | `F1` restarts, `F2` shuts down, and `F3` switches to `tuigreet`, each only when pressed twice within five seconds. A dim line at the bottom of the screen lists them |
 
 ## Config
 
-`/etc/greetd/zgreeter.toml`, next to greetd's own. `user` and `session` are required, and
-an unknown setting is an error.
+`/etc/greetd/zgreeter.toml`, next to greetd's own config. `user` and `session` are required,
+and an unknown setting is an error.
 
 ```toml
 user = "robin"
@@ -59,40 +60,44 @@ red = "#f38ba8"
 green = "#a6e3a1"
 ```
 
-These are the defaults, except for the first four and `picture`. A wallpaper, picture or
-font that cannot be read is left out or replaced, with a line in the log, and does not stop
-the login.
+The values above for `wallpaper`, `clock_font`, `font`, `italic_font`, and `[colors]` are
+the defaults. `user` and `session` are required; `environment` defaults to `[]`; `mode` and
+`picture` are optional and unset by default. `mode` accepts `WIDTHxHEIGHT` (highest
+supported refresh rate) or `WIDTHxHEIGHT@HZ` (highest supported refresh rate up to `HZ`).
+
+A wallpaper, picture, or font that cannot be read is left out or replaced, with a line in
+the log, and does not stop login.
 
 ## Out of scope
 
 | Not doing | Instead |
 |---|---|
-| A list of users, and choosing a session | Typing the name, as a list would tell everybody who has an account. The config, and tuigreet for anything unusual |
-| Light mode | Not for now. The light wallpaper and darkman's state are in the home folder, which the greeter cannot read |
-| Logging in without a password | Not planned |
-| Fingerprints and smartcards | Whatever PAM asks is shown, but nothing is made for them |
-| Several monitors | There is one here. More should work, but are not tested |
-| An on-screen keyboard, screen reader | tuigreet has none of these either |
-| Pictures other than PNG | Convert them |
-| Packaging | Not for now |
+| A list of users, and choosing a session | Typing the name (`F4`), since a user list reveals every account on the machine. Configure the default session in `zgreeter.toml`, or switch to `tuigreet` (`F3` twice) for anything unusual |
+| Automatic light/dark mode | Colours are configurable via `[colors]`, with a dark default. Per-user theme state and wallpapers typically live in home directories that the `greeter` user cannot read |
+| Logging in without a password | Configure auto-login in `greetd` directly if wanted |
+| Dedicated UI for fingerprints and smartcards | Whatever PAM asks is shown in and below the box, but nothing special is built for them |
+| Multi-monitor layouts | Built and tested for a single monitor; more may work, but are untested |
+| An on-screen keyboard or screen reader | Not implemented (`tuigreet` has none of these either) |
+| Image formats other than PNG | Convert images to PNG |
 
 ## Known limits
 
-- It takes letters as the keyboard has them, without dead keys or Compose. The keyboard
-  layout is cage's, which is US unless `XKB_DEFAULT_LAYOUT` says otherwise.
-- Num Lock is off, so the digits of the keypad do nothing until it is pressed.
-- The session starts with the mode that zgreeter has set only if the compositor of the
-  session keeps it. river does not, so `monitor.sh` still has to set it again.
-- The fallback has its own copy of the session command, in `zgreeter-session`.
+- Letters come straight from the XKB keymap, without dead keys or Compose sequences. The
+  keyboard layout comes from `cage`, which defaults to US unless `XKB_DEFAULT_LAYOUT` is
+  set in its environment.
+- Num Lock starts off, so keypad digits do nothing until Num Lock is pressed.
+- The session keeps the display mode that zgreeter sets only if the session's compositor
+  preserves it. Compositors that configure outputs themselves (such as `river`) still need
+  to set their own mode on startup.
+- The fallback `tuigreet` has its own copy of the session command in
+  `/usr/local/bin/zgreeter-session`.
 
 ## Decisions
 
-1. **One user,** from the config.
-2. **Dark all day** in the first version.
-3. **tuigreet stays installed** as the fallback.
-4. **cage** is the compositor, see [architecture](architecture.md#compositor).
-5. **Words instead of buttons** at the bottom, as the lock screen has no buttons either. They
-   name the keys, and can be clicked.
-6. **Audience:** personal, as for zbspwm.
-
-[#1]: https://github.com/scottzach1/zgreeter/issues/1
+1. **One default user** from the config, with `F4` or a click on the name to switch users.
+2. **Dark colours by default**, configurable statically in `zgreeter.toml` without reading
+   per-user theme state.
+3. **`tuigreet` stays installed** as the fallback.
+4. **`cage`** is the compositor; see [architecture](architecture.md#compositor).
+5. **Words instead of buttons** at the bottom, matching hyprlock's lack of buttons. They
+   name the keys and can also be clicked.

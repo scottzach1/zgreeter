@@ -1,67 +1,57 @@
 # Security
 
-**Status:** agreed in [#1], and built. Reviewed in [#10].
-
-zgreeter runs as the user `greeter`, before anyone has logged in, and is given the login
-password.
+`zgreeter` runs as the unprivileged `greeter` user before anyone has logged in, and handles
+the login password. To report a security issue privately, see [SECURITY.md](../SECURITY.md).
 
 ## What we defend against
 
-| Threat | Response | Issue |
-|---|---|---|
-| Getting in without the password | greetd asks PAM and starts the session as root. zgreeter has no say in it, and no privileges | [#6] |
-| A login screen that was replaced with one that steals the password | The program, its script, config, picture, wallpaper and fonts belong to root, in `/usr/local/bin`, `/etc/greetd` and `/usr/share`. Never in the home folder. The programs that it starts have full paths | [#11] |
-| The password in a log, a file or an argument | One type holds it, without `Debug` or `Display`. Errors contain only texts of our own and of PAM. It goes only to greetd's socket | [#4], [#6] |
-| The password left in memory | Its buffer never moves or grows, and is overwritten once sent, when cleared, and at the end. The same for the message to greetd. Single letters on their way into it are not overwritten | [#4] |
-| The password in a core dump, or read by another program of the user `greeter` | The process cannot be dumped or traced | [#6] |
-| Its length being seen | Accepted. The dots show it, as on the lock screen | |
-| Being locked out | tuigreet, and then a text login on another VT | [#7] |
-| Shutting down by accident | Pressed or clicked twice, within five seconds, and not at all in a trial. The second click is at another place, so a double click does nothing | [#8] |
-| Logging in as somebody else | F4 only changes the name that greetd gives to PAM. Each user needs their own password. The login before it is cancelled first, and what was typed is cleared | |
-| A password typed as a user name | Asking for a name ends after half a minute without a key. Within that, it is shown, and PAM writes unknown names to the journal, as with any login. Only root and the group `systemd-journal` or `wheel` can read that | |
-| Damaged or huge messages from greetd | Limits on size. Control characters are not drawn | [#4], [#6] |
-| A damaged picture or font | A limit on the size of pictures, decoders without `unsafe` of our own, and files that only root can write | [#3] |
-| Memory errors | No `unsafe` in zgreeter. libxkbcommon and cage are C | [#2] |
-| Vulnerable or malicious dependencies | Few of them, locked, from crates.io only, and checked against published advisories | [#2] |
+| Threat | Response |
+|---|---|
+| Getting in without the password | `greetd` talks to PAM and starts the session as root. `zgreeter` has no say in authentication and no elevated privileges |
+| A login screen replaced with one that steals the password | The binary, wrapper script, config, picture, wallpaper, and fonts belong to `root` and live in `/usr/local/bin`, `/etc/greetd`, and `/usr/share`, never in a home directory. All external programs started by `zgreeter` and `zgreeter-session` use full paths |
+| The password leaking into a log, file, or command-line argument | One type (`Secret`) holds it, with no `Debug`, `Display`, or `Clone`. Errors contain only zgreeter's own text and PAM messages. The password is sent only over `greetd`'s Unix socket |
+| The password left in process memory | `Secret`'s 1024-byte buffer stays at a fixed heap address, never moves or grows, and is overwritten with zeros when characters are deleted, when cleared, once sent, and on drop. The `greetd` message buffer is pre-sized to avoid reallocation and zeroized on drop. Single characters on their way from `xkbcommon` into `Secret` are not overwritten |
+| The password in a core dump, or read by another process running as `greeter` | On startup, `zgreeter` marks itself non-dumpable (`PR_SET_DUMPABLE = 0`) and sets `RLIMIT_CORE` to 0, preventing core dumps and ptrace by the same user |
+| Password length being seen on screen | Accepted: the dots show the character count (capped at 20 visible dots), matching hyprlock |
+| Being locked out | Automatic fallback to `tuigreet`, `F3` twice to switch to `tuigreet` manually, and `Ctrl+Alt+F2` for a text login on another VT |
+| Restarting or shutting down by accident | Requires pressing or clicking twice within five seconds, and does nothing in a trial. The confirmation text appears higher up on the screen than the bottom label, so a double-click in place does nothing |
+| Logging in as somebody else | `F4` only changes the username passed to `greetd` and PAM. Each user still needs their own password. The previous pending login is cancelled first and any typed secret is cleared |
+| A password accidentally typed as a username | Username entry times out back to the default user after 30 seconds without a key. While active, the typed name is visible, and PAM logs unknown usernames to the journal (as with any login); only `root` and members of `systemd-journal` or `wheel` can read the journal |
+| Damaged or oversized messages from `greetd` | Message size is capped at 64 KiB, prompts at 40 characters, and PAM messages at 1000 bytes and 3 wrapped lines. Control characters and Unicode bidirectional/zero-width formatting characters are stripped before drawing |
+| A damaged picture or font | PNG dimensions are capped at 16384×16384, decoders run with no `unsafe` in zgreeter's own code, and the files are only writable by `root` |
+| Memory errors | `#![forbid(unsafe_code)]` across zgreeter's own crates. `libxkbcommon`, `cage`, and some Rust dependencies still contain unsafe code |
+| Vulnerable or malicious dependencies | Small dependency set, locked in `Cargo.lock`, restricted to crates.io, and checked against published advisories |
 
-zgreeter uses no network.
+`zgreeter` uses no network.
 
 ## What we do not defend against
 
-- **Root,** or whoever can change files that belong to root.
-- **Someone at the machine.** They can restart it, as with the button, or boot something else.
-- **cage, greetd and PAM.** zgreeter trusts them. Key presses also pass through the memory of
-  cage and of the Wayland library, as codes of keys, and greetd has its own copy. zgreeter
-  cannot clear any of these. cage and zgreeter are gone once the session starts.
-- **Swap.** The password could be written there in the seconds until it is sent. Locking the
-  memory needs `unsafe`.
-- **A fake login screen** that a program shows in a session, for example after pretending
-  to log out.
+- **Root,** or anyone who can modify files owned by root.
+- **Someone physically at the machine.** They can restart it, press the power button, or
+  boot something else.
+- **`cage`, `greetd`, and PAM.** `zgreeter` trusts them. Key presses also pass through the
+  memory of `cage` and `wayland-client` as keycodes, and `greetd` keeps its own copy of the
+  password. `zgreeter` cannot clear any of those. `cage` and `zgreeter` exit once the
+  session starts.
+- **Swap.** The password could be paged out to swap during the seconds before it is sent.
+  Locking memory (`mlock`) would require `unsafe`.
+- **A fake login screen** shown by a program inside an already-running session, for example
+  after pretending to log out.
 
 ## Checks
 
-`dev/check.sh` runs all of these, locally and on every pull request. CI also runs it weekly,
-to catch new advisories.
+`dev/check.sh` runs all of these locally, and GitHub Actions runs them on pull requests,
+pushes to `main`, and weekly (to catch newly published advisories and Arch package updates).
 
 | Check | Tool | What it does not see |
 |---|---|---|
-| Rust static analysis | Clippy, with stricter lints in `Cargo.toml` and banned functions in `clippy.toml` | Overflow in arithmetic, which panics in a debug build and wraps in a release |
-| Our own rules | ast-grep, in `dev/rules` | Deliberate evasion. They catch honest mistakes |
-| Dependency advisories, licences and sources | cargo-deny | A malicious release that nobody has reported. Build scripts run unconfined |
-| Secrets anywhere in the history | gitleaks, also before each commit | Secrets without a known form |
-| Secrets that still work | TruffleHog, which asks the provider when it finds one | The same |
-| Workflow mistakes and vulnerabilities | actionlint, zizmor | What the actions do |
+| Rust static analysis | Clippy, with stricter lints in `Cargo.toml` and banned blocking calls in `clippy.toml` | Integer overflow, which panics in debug builds and wraps in release builds |
+| Architectural rules | ast-grep, in `dev/rules` | Deliberate evasion; they catch honest mistakes |
+| Dependency advisories, licences, and sources | cargo-deny | A malicious release that nobody has reported yet; build scripts run unconfined |
+| Secrets anywhere in git history | gitleaks (also run before each commit via git hook) | Secrets without a recognized format |
+| Live secrets | TruffleHog, which queries the provider when it finds a candidate | Same |
+| Workflow mistakes and vulnerabilities | actionlint, zizmor | Behaviour inside the actions themselves |
 | Shell scripts | ShellCheck | |
 
-`dev/tools.sh` downloads the tools at fixed versions, and verifies the programs every
-time. The whole project was reviewed in [#10].
-
-[#1]: https://github.com/scottzach1/zgreeter/issues/1
-[#2]: https://github.com/scottzach1/zgreeter/issues/2
-[#3]: https://github.com/scottzach1/zgreeter/issues/3
-[#4]: https://github.com/scottzach1/zgreeter/issues/4
-[#6]: https://github.com/scottzach1/zgreeter/issues/6
-[#7]: https://github.com/scottzach1/zgreeter/issues/7
-[#8]: https://github.com/scottzach1/zgreeter/issues/8
-[#10]: https://github.com/scottzach1/zgreeter/issues/10
-[#11]: https://github.com/scottzach1/zgreeter/issues/11
+`dev/tools.sh` downloads these tools at fixed versions and verifies the SHA-256 checksums
+of both the archive and the program on every run.

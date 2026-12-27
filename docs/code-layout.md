@@ -1,45 +1,50 @@
 # Code layout
 
-**Status:** agreed in [#1], and built. [Architecture](architecture.md) says what the parts do and why.
-This says where the code goes, and what passes between the parts.
+[Architecture](architecture.md) explains what the parts do and why. This describes where
+the code lives and what passes between the parts.
 
 ## Files
 
 ```
-crates/core/src/          no Wayland, sockets, files, processes or clock
-  config.rs               Config, and reading it from TOML
-  message.rs              Request and Response, as greetd-ipc(7) has them
-  secret.rs               Secret: the password
-  login.rs                Login: from events to effects
-  view.rs                 View: all that the drawing code may know
-  layout.rs               where everything goes, and hyprlock's numbers
+crates/core/src/          zgreeter-core: no Wayland, sockets, files, processes, clock or env
+  config.rs               Config, and parsing it from TOML
+  message.rs              Request and Response, as greetd-ipc(7) defines them
+  secret.rs               Secret: the password buffer
+  login.rs                Login: state machine from events to effects
+  view.rs                 View: everything the drawing code is allowed to see
+  layout.rs               positions, sizes, message wrapping, and hyprlock's numbers
 
-crates/zgreeter/src/
-  main.rs                 arguments, and the main loop
-  greeter.rs              Greeter: runs the login, and carries out its effects
-  display.rs              Display: draws again when something has changed
-  scene.rs                Scene: the login screen, and what a click hits
-  draw.rs                 Canvas: blending, blur, text, rounded boxes
-  window.rs               App: the surface, its buffers, and what the compositor says
-  keyboard.rs             xkbcommon, repeating
-  mouse.rs                clicks, and the arrow
-  mode.rs                 the screen mode
-  greetd.rs               the socket
-  programs.rs             the only place that starts programs
+crates/zgreeter/src/      zgreeter: the binary
+  main.rs                 CLI arguments, memory protection, and the main loop
+  greeter.rs              Greeter: drives Login and carries out its effects
+  display.rs              Display: redraws when something has changed
+  scene.rs                Scene: composes the login screen and maps clicks to keys
+  draw.rs                 Canvas: blending, blur, text, rounded boxes, PNG decoding
+  window.rs               App: the Wayland surface, shared-memory buffers, and events
+  keyboard.rs             xkbcommon key mapping and key repeat
+  mouse.rs                pointer tracking, clicks, and cursor arrow
+  mode.rs                 display mode selection via wlr-output-management
+  greetd.rs               the Unix socket to greetd
+  programs.rs             the only module that starts external programs (/usr/bin/systemctl)
 
 crates/zgreeter/examples/
-  picture.rs              every state as a PNG
-  click.rs                a virtual mouse, for the tests
+  picture.rs              renders every UI state as a PNG without a compositor
+  click.rs                virtual pointer click helper for the headless tests
 
-dist/                     what is installed: zgreeter-session and the configs. And zgreeter-trial
-dev/check.sh              every check, which is also what CI runs
-dev/headless.sh           the whole program with the real greetd, in containers
+dist/                     installed files: zgreeter-session, configs, and zgreeter-trial
+dev/check.sh              runs all CI checks locally
+dev/headless.sh           end-to-end tests with real greetd, PAM, cage, and tuigreet in containers
+dev/tools.sh              downloads and verifies pinned check tools
+dev/rules/                ast-grep rules enforcing architectural boundaries
+dev/hooks/                git pre-commit (gitleaks) and commit-msg hooks
+dev/demo/                 record.sh and record-inside.sh record the README animations in a container; banner.sh and banner.html render the banner
+docs/media/               banner and recorded login animations for the README
 ```
 
 ## Types that hold it together
 
 ```rust
-// core::login
+// zgreeter_core::login
 enum Event { Key(Key), CapsLock(bool), Response(Response), PowerFailed, Tick }
 enum Key { Letter(char), Backspace, Clear, Enter, OtherUser, Power(Power) }
 enum Effect {
@@ -53,28 +58,29 @@ impl Login {
     fn view(&self) -> View<'_>;
 }
 
-// core::view. The length of a secret, but not the secret.
+// zgreeter_core::view — carries the length of a secret, never the secret itself.
 struct View<'a> {
     user: &'a str,
     has_picture: bool,
     state: BoxState,
     content: Content<'a>,
     message: &'a str,
-    power: Option<Power>,           // pressed once
+    power: Option<Power>,           // pressed once, awaiting confirmation
 }
 enum BoxState { Ready, Checking, Failed }
 enum Content<'a> { Prompt(&'a str), Dots(usize), Text(&'a str) }
+enum Power { Restart, ShutDown, TextLogin }
 
-// core::secret. No Debug, Clone or Display.
+// zgreeter_core::secret — intentionally no Debug, Clone, or Display.
 struct Secret { bytes: Box<[u8; 1024]>, length: usize }
 ```
 
-`Request` writes itself into a buffer that is large enough from the start and is overwritten
-afterwards, so that the message to greetd leaves nothing behind either.
+`Request::frame` writes the greetd IPC payload into a `Zeroizing<Vec<u8>>` pre-allocated
+large enough to avoid reallocation during JSON escaping, so the encoded message leaves no
+password copy behind in memory either.
 
 ## Errors
 
-Functions return `Result<_, String>` with a message for the log, as in zbspwm. An error that
-reaches `main` ends the program with 1, and tuigreet takes over.
-
-[#1]: https://github.com/scottzach1/zgreeter/issues/1
+Functions return `Result<_, String>` with a message for the log. Any error that reaches
+`main` is printed to stderr and exits the process with status 1, causing `zgreeter-session`
+to cancel any open login and fall back to `tuigreet`.
