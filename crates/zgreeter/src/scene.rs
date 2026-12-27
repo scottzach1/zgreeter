@@ -27,17 +27,19 @@ impl Scene {
         mut complain: impl FnMut(String),
     ) -> Self {
         let mut background = Canvas::new(width, height, config.colors.base);
-        match Picture::load(&config.wallpaper) {
-            Ok(wallpaper) => background.blurred(
+        let mut load = |path: &Option<String>| {
+            let picture = Picture::load(path.as_deref()?);
+            picture.map_err(&mut complain).ok()
+        };
+        if let Some(wallpaper) = load(&config.wallpaper) {
+            background.blurred(
                 &wallpaper,
                 layout::BLUR,
                 layout::CONTRAST,
                 layout::BRIGHTNESS,
-            ),
-            Err(error) => complain(error),
+            );
         }
-        let picture = config.picture.as_deref().map(Picture::load);
-        let picture = picture.and_then(|picture| picture.map_err(&mut complain).ok());
+        let picture = load(&config.picture);
         let mut font = |path: &str| Font::load(path).map_err(&mut complain).ok();
         Self {
             clock_font: font(&config.clock_font),

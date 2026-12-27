@@ -110,8 +110,8 @@ pub struct Config {
     #[serde(default)]
     pub environment: Vec<String>,
     pub mode: Option<Mode>,
-    #[serde(default = "default_wallpaper")]
-    pub wallpaper: String,
+    /// Without one, the background is the colour `base`.
+    pub wallpaper: Option<String>,
     pub picture: Option<String>,
     #[serde(default = "default_clock_font")]
     pub clock_font: String,
@@ -123,9 +123,6 @@ pub struct Config {
     pub colors: Colours,
 }
 
-fn default_wallpaper() -> String {
-    "/usr/share/backgrounds/falseWallpaper.png".into()
-}
 fn default_clock_font() -> String {
     "/usr/share/fonts/TTF/FiraCodeNerdFont-Regular.ttf".into()
 }
@@ -185,6 +182,7 @@ mod tests {
             session: defaults.session.clone(),
             environment: vec![],
             mode: None,
+            wallpaper: None,
             picture: None,
             ..example
         };

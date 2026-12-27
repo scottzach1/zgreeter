@@ -43,7 +43,7 @@ session = "river -no-xwayland"
 environment = ["XDG_SESSION_TYPE=wayland"]
 
 mode = "2560x1440@144"  # or the screen's own choice, without this line
-wallpaper = "/usr/share/backgrounds/falseWallpaper.png"
+wallpaper = "/usr/share/backgrounds/mountains.png"
 picture = "/etc/greetd/zgreeter.png"
 
 clock_font = "/usr/share/fonts/TTF/FiraCodeNerdFont-Regular.ttf"
@@ -61,14 +61,13 @@ red = "#f38ba8"
 green = "#a6e3a1"
 ```
 
-The values above for `wallpaper`, `clock_font`, `font`, `italic_font`, and `[colors]` are
-the defaults. `user` and `session` are required; `environment` defaults to `[]`; `mode` and
-`picture` are optional and unset by default. `mode` accepts `WIDTHxHEIGHT` (highest
-supported refresh rate) or `WIDTHxHEIGHT@HZ` (highest supported refresh rate up to `HZ`).
+The values above for `clock_font`, `font`, `italic_font`, and `[colors]` are the defaults.
+`user` and `session` are required; `environment` defaults to `[]`; `mode`, `wallpaper` and
+`picture` are optional and unset by default. `mode` accepts `WIDTHxHEIGHT` (highest supported
+refresh rate) or `WIDTHxHEIGHT@HZ` (highest supported refresh rate up to `HZ`).
 
 A wallpaper, picture, or font that cannot be read is left out or replaced, with a line in
 the log, and does not stop login. Without a wallpaper, the background is the colour `base`.
-The default wallpaper is a file of the author's, so set your own.
 
 ## Out of scope
 
